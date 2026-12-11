@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# builds
+.next/
+out/
+build/
+dist/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# tooling
+.vercel/
+playwright-report/
+test-results/
+blob-report/
+coverage/
+.pytest_cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# os
+.DS_Store
+Thumbs.db
