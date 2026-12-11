@@ -91,4 +91,4 @@ def test_a_known_supplier_without_readable_lines_is_flagged():
 def test_other_suppliers_are_not_a_known_layout():
     inv = convert(FIXTURES / "other-labelled.pdf")
     assert (inv.supplier, inv.lines) == (None, [])
-    assert inv.status == "not_read"
+    assert inv.status == "partly_read"

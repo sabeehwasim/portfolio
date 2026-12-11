@@ -1,0 +1,102 @@
+from datetime import date
+from decimal import Decimal as D
+
+import pytest
+
+from app.invoices.layouts import read_invoice
+from app.invoices.layouts.headline import headline_fields, read
+from app.invoices.pdf_text import PageText, PdfText, TextLine, Word, read_pdf
+from tests.invoices.paths import FIXTURES
+
+LINES_NOTE = "Reading the lines needs rules for this supplier's layout."
+
+
+@pytest.mark.parametrize("lines, total", [
+    (["Subtotal $10.00", "Total tax $1.00", "Total $11.00"], D("11.00")),
+    (["Total $11.00", "Amount due $12.00"], D("12.00")),
+    (["Total $5.00", "Total $6.00"], D("6.00")),
+    (["Sub total $9.00", "Total excl. VAT $9.00", "Total VAT $1.89", "Total $10.89"], D("10.89")),
+])
+def test_the_highest_total_label_wins_and_the_last_of_equals(lines, total):
+    assert headline_fields(lines).total == total
+
+
+def test_a_total_on_the_next_line():
+    fields = headline_fields(["Grand total", "EUR 2.491,68"])
+    assert (fields.total, fields.currency) == (D("2491.68"), "EUR")
+
+
+def test_a_total_with_a_narrow_no_break_space():
+    fields = headline_fields(["Total due 1\u202f234,56 €"])
+    assert (fields.total, fields.currency) == (D("1234.56"), "EUR")
+
+
+def test_a_line_total_column_is_not_the_invoice_total():
+    assert headline_fields(["Service Hours Rate Line total", "Proof rounds 4 65.00 260.00"]).total is None
+
+
+def test_a_bare_count_is_not_an_amount():
+    assert headline_fields(["Total 16 pages"]).total is None
+
+
+def test_the_invoice_date_is_not_the_due_date():
+    assert headline_fields(["Due date: 2026-12-31", "Date: 2026-12-01"]).invoice_date == date(2026, 12, 1)
+
+
+def test_a_date_that_cannot_be_read_is_quoted():
+    fields = headline_fields(["Invoice date: 31/31/2026"])
+    assert (fields.invoice_date, fields.unreadable_date) == (None, "31/31/2026")
+
+
+@pytest.mark.parametrize("line, number", [
+    ("Invoice #: INV-77", "INV-77"), ("INVOICE NO. 2026/118", "2026/118"),
+    ("Invoice Number: BPS-1093", "BPS-1093"), ("Invoice Notes: see below", None), ("Invoice # Date", None),
+])
+def test_invoice_numbers(line, number):
+    assert headline_fields([line]).number == number
+
+
+def convert(name):
+    path = FIXTURES / name
+    return read_invoice(read_pdf(path.read_bytes()), path.name)
+
+
+@pytest.mark.parametrize("name, number, invoice_date, total, currency", [
+    ("other-labelled.pdf", "BPS-1093", date(2026, 11, 18), D("1140.00"), "USD"),
+    ("other-uk.pdf", "4471", date(2026, 11, 13), D("90.00"), "GBP"),
+    ("other-eu.pdf", "2026/118", date(2026, 11, 28), D("2491.68"), "EUR"),
+])
+def test_other_suppliers_give_up_their_number_date_and_total(name, number, invoice_date, total, currency):
+    inv = convert(name)
+    assert (inv.status, inv.supplier, inv.lines) == ("partly_read", None, [])
+    assert (inv.number, inv.invoice_date, inv.total, inv.currency) == (number, invoice_date, total, currency)
+    assert inv.notes == [f"Read the invoice number, date and total. {LINES_NOTE}"]
+
+
+def test_partly_read_names_what_is_missing():
+    inv = convert("other-total-only.pdf")
+    assert (inv.status, inv.number, inv.invoice_date, inv.total, inv.currency) == (
+        "partly_read", None, None, D("300.00"), "USD")
+    assert inv.notes == [f"Read the total. Couldn't find the invoice number or date. {LINES_NOTE}"]
+
+
+def test_a_pdf_with_no_invoice_details_is_not_read():
+    inv = convert("letter.pdf")
+    assert (inv.status, inv.notes) == ("not_read", ["Couldn't find an invoice number, date or total."])
+
+
+def pdf_of(*lines):
+    text_lines = [TextLine([Word(w, 0, 0, i * 12.0) for w in line.split(" ")], i * 12.0) for i, line in enumerate(lines)]
+    return PdfText([PageText(1, 612.0, text_lines)])
+
+
+def test_an_unreadable_date_is_quoted_rather_than_called_missing():
+    inv = read(pdf_of("Invoice No. 55", "Invoice date: 31/31/2026", "Total $10.00"), "x.pdf")
+    assert inv.status == "partly_read"
+    assert inv.notes == [f"Read the invoice number and total. {LINES_NOTE}", "The date “31/31/2026” couldn't be read."]
+
+
+def test_only_the_first_two_pages_are_searched():
+    pages = [PageText(n, 612.0, [TextLine([Word("Page", 0, 0, 0.0)], 0.0)]) for n in (1, 2)]
+    pages.append(PageText(3, 612.0, [TextLine([Word("Total", 0, 0, 0.0), Word("$5.00", 0, 0, 0.0)], 0.0)]))
+    assert read(PdfText(pages), "x.pdf").status == "not_read"
