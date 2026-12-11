@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/db/schema/dashboard";
+import { ORDER_STATUSES, type OrderStatus } from "@/db/schema/order-statuses";
 import { addDays, sameTimeDaysAgo, startOfStoreDay, storeDate, weekStart } from "./time";
 
 /**
@@ -77,14 +77,7 @@ export function weekSales(orders: SaleOrder[], now: Date): WeekSales {
   const lastWeekStart = startOfStoreDay(addDays(monday, -7));
   const thisWeekCents = salesCents(orders, startOfStoreDay(monday), now);
   const lastWeekCents = salesCents(orders, lastWeekStart, sameTimeDaysAgo(now, 7));
-
-  const centsByDay = new Map<string, number>();
-  for (const order of orders) {
-    const placed = order.placedAt.getTime();
-    if (order.status === "refunded" || placed < lastWeekStart.getTime() || placed > now.getTime()) continue;
-    const day = storeDate(order.placedAt);
-    centsByDay.set(day, (centsByDay.get(day) ?? 0) + order.totalCents);
-  }
+  const centsByDay = salesByDay(orders, lastWeekStart, now);
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(monday, i);
@@ -96,4 +89,104 @@ export function weekSales(orders: SaleOrder[], now: Date): WeekSales {
   });
 
   return { thisWeekCents, lastWeekCents, changePct: percentChange(thisWeekCents, lastWeekCents), days };
+}
+
+/** Takings per store day (`YYYY-MM-DD`) from orders placed from `from` to `to`, both included, refunds left out. */
+function salesByDay(orders: SaleOrder[], from: Date, to: Date): Map<string, number> {
+  const centsByDay = new Map<string, number>();
+  for (const order of orders) {
+    const placed = order.placedAt.getTime();
+    if (order.status === "refunded" || placed < from.getTime() || placed > to.getTime()) continue;
+    const day = storeDate(order.placedAt);
+    centsByDay.set(day, (centsByDay.get(day) ?? 0) + order.totalCents);
+  }
+  return centsByDay;
+}
+
+export type ReportOrder = SaleOrder & { lines: { productId: number; quantity: number; unitPriceCents: number }[] };
+export type ReportProduct = { id: number; name: string; variant: string; colour: string };
+
+/** A headline figure for the period, the same figure for the period before it, and the change between them. */
+export type Tile = { current: number; previous: number; changePct: number | null };
+
+export type ReportData = {
+  days: 7 | 30;
+  revenue: Tile;
+  orders: Tile;
+  averageOrder: Tile;
+  byDay: { date: string; cents: number; ghostCents: number }[];
+  topProducts: { productId: number; name: string; variant: string; colour: string; cents: number }[];
+  byStatus: { status: OrderStatus; count: number }[];
+};
+
+/** Reports rank at most this many products. */
+const TOP_PRODUCTS = 5;
+
+/**
+ * The last `days` store days up to now, against the same span just before them, which ends at the same time of
+ * day `days` days ago. Revenue and order counts leave out refunds. Each day's bar sits beside the whole of the
+ * day one period earlier, in grey. The top products rank this period's sales by product, and the status counts
+ * cover every order placed in the period, refunds included.
+ */
+export function periodReport(orders: ReportOrder[], products: ReportProduct[], now: Date, days: 7 | 30): ReportData {
+  const first = addDays(storeDate(now), 1 - days);
+  const currentFrom = startOfStoreDay(first);
+  const previousFrom = startOfStoreDay(addDays(first, -days));
+  const previousTo = sameTimeDaysAgo(now, days);
+  const current = orders.filter((order) => isPlaced(order, currentFrom, now));
+  const currentSales = current.filter((order) => order.status !== "refunded");
+  const previousSales = orders.filter((order) => order.status !== "refunded" && isPlaced(order, previousFrom, previousTo));
+
+  const revenue = tile(totalOf(currentSales), totalOf(previousSales));
+  const centsByDay = salesByDay(orders, previousFrom, now);
+  return {
+    days,
+    revenue,
+    orders: tile(currentSales.length, previousSales.length),
+    averageOrder: tile(average(revenue.current, currentSales.length), average(revenue.previous, previousSales.length)),
+    byDay: Array.from({ length: days }, (_, i) => {
+      const date = addDays(first, i);
+      return { date, cents: centsByDay.get(date) ?? 0, ghostCents: centsByDay.get(addDays(date, -days)) ?? 0 };
+    }),
+    topProducts: topProducts(currentSales, products),
+    byStatus: ORDER_STATUSES.map((status) => ({
+      status,
+      count: current.filter((order) => order.status === status).length,
+    })),
+  };
+}
+
+function isPlaced(order: SaleOrder, from: Date, to: Date): boolean {
+  return order.placedAt.getTime() >= from.getTime() && order.placedAt.getTime() <= to.getTime();
+}
+
+function totalOf(orders: SaleOrder[]): number {
+  return orders.reduce((cents, order) => cents + order.totalCents, 0);
+}
+
+function tile(current: number, previous: number): Tile {
+  return { current, previous, changePct: percentChange(current, previous) };
+}
+
+/** Average order value in whole cents, or 0 when there were no orders. */
+function average(cents: number, count: number): number {
+  return count === 0 ? 0 : Math.round(cents / count);
+}
+
+/** The products that took the most, biggest first; a tie goes to the lower id, so the order never wobbles. */
+function topProducts(sales: ReportOrder[], products: ReportProduct[]): ReportData["topProducts"] {
+  const centsById = new Map<number, number>();
+  for (const order of sales) {
+    for (const line of order.lines) {
+      centsById.set(line.productId, (centsById.get(line.productId) ?? 0) + line.quantity * line.unitPriceCents);
+    }
+  }
+  const byId = new Map(products.map((product) => [product.id, product]));
+  return [...centsById]
+    .sort(([idA, centsA], [idB, centsB]) => centsB - centsA || idA - idB)
+    .flatMap(([productId, cents]) => {
+      const product = byId.get(productId);
+      return product ? [{ productId, name: product.name, variant: product.variant, colour: product.colour, cents }] : [];
+    })
+    .slice(0, TOP_PRODUCTS);
 }

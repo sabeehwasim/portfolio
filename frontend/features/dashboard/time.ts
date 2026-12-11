@@ -20,6 +20,8 @@ const wallClock = new Intl.DateTimeFormat("en-US", {
 });
 const longDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+const dateMonthDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const shortWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
 const monthDay = new Intl.DateTimeFormat("en-US", { timeZone: STORE_TIME_ZONE, month: "short", day: "numeric" });
 const clockTime = new Intl.DateTimeFormat("en-US", { timeZone: STORE_TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
@@ -92,6 +94,16 @@ export function formatLongDate(date: string): string {
 /** "Sat, Dec 12". */
 export function formatShortDay(date: string): string {
   return shortDay.format(dateMs(date));
+}
+
+/** "Dec 5". */
+export function formatMonthDay(date: string): string {
+  return dateMonthDay.format(dateMs(date));
+}
+
+/** "Sat 5", for a chart's axis. (Intl would write "5 Sat".) */
+export function formatWeekdayDay(date: string): string {
+  return `${shortWeekday.format(dateMs(date))} ${Number(date.slice(8, 10))}`;
 }
 
 /** "Today, 2:14 PM", "Yesterday, 9:03 AM" or "Dec 3, 4:40 PM". */

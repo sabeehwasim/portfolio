@@ -90,6 +90,32 @@ export function OrderDetailSkeleton() {
   );
 }
 
+/** The reports page in outline: heading and period switch, three figures, the chart, then the two lists. */
+export function ReportsSkeleton() {
+  return (
+    <div>
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden="true">
+        <div className="mb-[18px] flex items-center gap-3.5">
+          <Bar className="h-[34px] w-36" />
+          <Bar className="h-4 w-32" />
+          <Bar className="ml-auto h-8 w-32" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((tile) => (
+            <div key={tile} className={`${panel} h-[122px]`} />
+          ))}
+        </div>
+        <div className={`${panel} mt-4 h-[318px]`} />
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className={`${panel} h-[290px]`} />
+          <div className={`${panel} h-[290px]`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The import page in outline: the back link and heading, then the file panel beside the column guide. */
 export function ImportSkeleton() {
   return (

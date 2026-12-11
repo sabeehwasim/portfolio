@@ -101,6 +101,23 @@ test("main flow", async ({ page }) => {
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("cell", { name: "STK-ROUND-SAGE" })).toBeVisible();
 
+  // Reports: the last 7 days, then 30.
+  await tabs.getByRole("link", { name: "Reports" }).click();
+  await expect(page.getByRole("img", { name: "Revenue per day, last 7 days" })).toBeVisible();
+  await page.getByRole("link", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/period=30/);
+  await expect(page.getByRole("img", { name: "Revenue per day, last 30 days" })).toBeVisible();
+  // The chart's table of values is for screen readers: it must not stretch the page below its content.
+  const tableHeight = await page.evaluate(() => {
+    const table = document.querySelector("table");
+    const withTable = document.documentElement.scrollHeight;
+    table?.style.setProperty("display", "none");
+    const withoutTable = document.documentElement.scrollHeight;
+    table?.style.removeProperty("display");
+    return withTable - withoutTable;
+  });
+  expect(tableHeight).toBe(0);
+
   // Later tasks add their steps here, before the reset.
 
   await tabs.getByRole("link", { name: "Today" }).click();
@@ -126,7 +143,11 @@ test("demo pages fit a 360px phone", async ({ page }) => {
   await page.getByRole("button", { name: "Try a sample file" }).click();
   await expect(page.getByRole("table", { name: "New products" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // Later tasks add Orders, an order's page and Reports here.
+  // Reports' 30 bars shrink to fit.
+  await page.goto("/dashboard/demo/reports?period=30");
+  await expect(page.getByRole("img", { name: "Revenue per day, last 30 days" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // Later tasks add Orders and an order's page here.
 });
 
 test("a sub-page without a copy goes to the start card", async ({ page }) => {

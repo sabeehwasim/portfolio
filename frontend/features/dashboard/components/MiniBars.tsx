@@ -1,3 +1,4 @@
+import { niceCeiling } from "../charts/scale";
 import type { WeekSales } from "../metrics";
 
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -11,7 +12,8 @@ const STEP = 17;
  * still to come have only the grey bar. Shrinks with its card.
  */
 export function MiniBars({ days }: { days: WeekSales["days"] }) {
-  const top = Math.max(1, ...days.flatMap((day) => [day.cents ?? 0, day.ghostCents]));
+  // The same scale as the Reports chart: the top is a round number at or above the busiest day.
+  const top = niceCeiling(Math.max(0, ...days.flatMap((day) => [day.cents ?? 0, day.ghostCents])));
   const height = (cents: number) => (HEIGHT * cents) / top;
   return (
     <svg

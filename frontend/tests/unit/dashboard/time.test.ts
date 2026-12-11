@@ -4,8 +4,10 @@ import {
   addDays,
   daysBetween,
   formatLongDate,
+  formatMonthDay,
   formatPlaced,
   formatShortDay,
+  formatWeekdayDay,
   sameTimeDaysAgo,
   startOfStoreDay,
   storeDate,
@@ -45,6 +47,8 @@ describe("store date formatting", () => {
   it("writes a date the way the screens show it", () => {
     expect(formatLongDate("2026-12-11")).toBe("Friday, December 11");
     expect(formatShortDay("2026-12-12")).toBe("Sat, Dec 12");
+    expect(formatMonthDay("2026-12-05")).toBe("Dec 5");
+    expect(formatWeekdayDay("2026-12-05")).toBe("Sat 5");
   });
 
   it("says Today or Yesterday by New York's calendar, then falls back to the date", () => {

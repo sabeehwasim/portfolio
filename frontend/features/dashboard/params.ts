@@ -124,6 +124,16 @@ export function hasInventoryFilters(params: InventoryParams): boolean {
   return params.q !== "" || params.category !== null || params.lowOnly;
 }
 
+/** Reports cover the last 7 days unless the URL asks for 30 (`?period=30`); anything else means 7. */
+export function parseReportDays(sp: SearchParams): 7 | 30 {
+  return first(sp.period) === "30" ? 30 : 7;
+}
+
+/** The Reports page for a period. 7 days is the default, so it needs no parameter. */
+export function reportsHref(days: 7 | 30): string {
+  return days === 30 ? "/dashboard/demo/reports?period=30" : "/dashboard/demo/reports";
+}
+
 /** Text from the URL without outer spaces, cut to a length a search box would hold. */
 function trimmed(value: string | undefined): string {
   return (value ?? "").trim().slice(0, MAX_QUERY).trim();

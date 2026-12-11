@@ -16,15 +16,7 @@ import { setStatusAction } from "../actions";
 import type { ActionResult } from "../copies";
 import { STATUS_LABELS } from "../copy";
 import { useReport } from "./Feedback";
-
-/** A dot beside each status word. The word carries the meaning; the dot helps an eye scanning down a column. */
-const DOTS: Record<OrderStatus, string> = {
-  to_pack: "bg-dw-mark shadow-[inset_0_0_0_1px_rgb(17_20_24/0.45)]",
-  packed: "bg-dw-link",
-  shipped: "bg-dw-link/40",
-  delivered: "bg-dw-ok",
-  refunded: "bg-dw-danger",
-};
+import { STATUS_DOTS } from "./styles";
 
 /** Space between the button and its menu, and between the menu and the window's edge. */
 const GAP = 4;
@@ -158,7 +150,7 @@ export function StatusMenu({
         onKeyDown={onTriggerKeyDown}
         className={`inline-flex items-center gap-1.5 rounded-full border border-dw-line bg-dw-surface py-[3px] pr-1.5 pl-2.5 text-[13px] font-semibold whitespace-nowrap hover:border-dw-ink ${pending ? "opacity-70" : ""}`}
       >
-        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOTS[shown]}`} />
+        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOTS[shown]}`} />
         {STATUS_LABELS[shown]}
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 text-dw-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
@@ -187,7 +179,7 @@ export function StatusMenu({
               onClick={() => pick(option)}
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] font-semibold hover:bg-dw-page focus-visible:bg-dw-page"
             >
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOTS[option]}`} />
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOTS[option]}`} />
               {STATUS_LABELS[option]}
               {option === shown && (
                 <svg aria-hidden="true" viewBox="0 0 16 16" className="ml-auto size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { changeLabel, formatDollars, lowSummary, packSummary } from "../copy";
 import type { TodayData } from "../queries/today";
 import { MiniBars } from "./MiniBars";
+import { changeTone } from "./styles";
 
 const card =
   "flex flex-col rounded-[14px] border border-dw-line bg-dw-surface px-5 pt-[18px] pb-4 md:min-h-[178px]";
@@ -82,10 +83,4 @@ function TaskCard({
       </Link>
     </section>
   );
-}
-
-/** The words say up or down; the colour repeats it. */
-function changeTone(pct: number | null): string {
-  if (pct === null || pct === 0) return "text-dw-muted";
-  return pct > 0 ? "font-semibold text-dw-ok" : "font-semibold text-dw-danger";
 }
