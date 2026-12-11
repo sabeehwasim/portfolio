@@ -5,11 +5,15 @@ import re
 import threading
 import time
 import unicodedata
-from collections.abc import Callable
+import zlib
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 
 import pdfplumber
+from pdfminer import pdftypes
+from pdfminer.lzw import LZWDecoder
 from pdfminer.pdfdocument import PDFEncryptionError
 
 REFUSALS: dict[str, str] = {
@@ -24,6 +28,91 @@ REFUSALS: dict[str, str] = {
 # Words whose tops are within this many points of a line's first word share that line.
 LINE_TOLERANCE = 3.0
 _WHITESPACE = re.compile(r"\s+")
+
+# A 4 MB upload can hold streams that inflate to gigabytes. Each file may inflate this much in total.
+MAX_INFLATED_BYTES = 64 * 1024 * 1024
+# Reading threads alive at once. One stuck in a long C call keeps its slot until the call returns, so stuck
+# readers can't pile up: later files wait for a slot, then count as too slow.
+READER_SLOTS = threading.BoundedSemaphore(4)
+
+
+class TooLarge(Exception):
+    """A stream inflated past the file's budget."""
+
+
+_budget = threading.local()
+
+
+@contextmanager
+def inflation_budget(limit: int) -> Iterator[None]:
+    """Cap how many bytes pdfminer may inflate in this thread while the block runs."""
+    _budget.left = limit
+    try:
+        yield
+    finally:
+        del _budget.left
+
+
+def _remaining() -> int | None:
+    return getattr(_budget, "left", None)
+
+
+def _spend(count: int) -> None:
+    left = _remaining()
+    if left is None:
+        return
+    if count > left:
+        raise TooLarge()
+    _budget.left = left - count
+
+
+class _BoundedInflater:
+    def __init__(self, inner: "zlib._Decompress"):
+        self._inner = inner
+
+    def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+        left = _remaining()
+        if left is None:
+            return self._inner.decompress(data, max_length)
+        out = self._inner.decompress(data, left + 1)
+        if len(out) > left or self._inner.unconsumed_tail:
+            raise TooLarge()
+        _spend(len(out))
+        return out
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
+
+
+class _BoundedZlib:
+    """`zlib` as pdfminer sees it: inflating stops at the file's budget."""
+
+    error = zlib.error
+
+    def decompressobj(self, *args: object, **kwargs: object) -> _BoundedInflater:
+        return _BoundedInflater(zlib.decompressobj(*args, **kwargs))  # type: ignore[arg-type]
+
+    def decompress(self, data: bytes, *args: object, **kwargs: object) -> bytes:
+        inflater = self.decompressobj(*args[:1])
+        out = inflater.decompress(data)
+        if not inflater.eof:
+            raise zlib.error("incomplete or truncated stream")
+        return out
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(zlib, name)
+
+
+def _bounded_lzwdecode(data: bytes) -> bytes:
+    out = bytearray()
+    for chunk in LZWDecoder(BytesIO(data)).run():
+        _spend(len(chunk))
+        out += chunk
+    return bytes(out)
+
+
+pdftypes.zlib = _BoundedZlib()  # type: ignore[assignment]
+pdftypes.lzwdecode = _bounded_lzwdecode
 
 
 class _Deadline(BaseException):
@@ -107,8 +196,12 @@ def _lines(words: list[Word]) -> list[TextLine]:
 
 def _stop(thread: threading.Thread) -> None:
     """Raise `_Deadline` inside the thread at its next Python instruction (pdfminer is pure Python)."""
-    if thread.ident is not None:
-        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread.ident), ctypes.py_object(_Deadline))
+    if thread.ident is None:
+        return
+    ident = ctypes.c_ulong(thread.ident)
+    changed = ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, ctypes.py_object(_Deadline))
+    if changed > 1:  # never expected: undo rather than interrupt another thread
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, None)
 
 
 def read_pdf(
@@ -125,16 +218,26 @@ def read_pdf(
     """
     if b"%PDF-" not in data[:1024]:
         raise Unreadable("not_pdf")
+    slots = READER_SLOTS
+    if not slots.acquire(timeout=seconds):
+        raise Unreadable("too_slow")
     outcome: dict[str, object] = {}
 
     def work() -> None:
         try:
-            outcome["text"] = _read(data, max_pages=max_pages, seconds=seconds, clock=clock)
+            with inflation_budget(MAX_INFLATED_BYTES):
+                outcome["text"] = _read(data, max_pages=max_pages, seconds=seconds, clock=clock)
         except BaseException as error:  # handed back to the caller below
             outcome["error"] = error
+        finally:
+            slots.release()
 
     reader = threading.Thread(target=work, name="invoice-pdf-reader", daemon=True)
-    reader.start()
+    try:
+        reader.start()
+    except BaseException:
+        slots.release()
+        raise
     reader.join(seconds)
     if reader.is_alive():
         _stop(reader)

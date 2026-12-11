@@ -75,3 +75,79 @@ def test_a_file_that_never_finishes_reading_is_cut_off(monkeypatch):
         read_pdf((SAMPLES / "northbeam-nb-24117.pdf").read_bytes(), seconds=0.3)
     assert refused.value.code == "too_slow"
     assert time.monotonic() - started < 2.5
+
+
+def pdf_with_content(compressed: bytes) -> bytes:
+    """A one-page PDF whose content stream is the given Flate data."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>",
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(compressed) + compressed + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.7\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return bytes(out)
+
+
+def test_streams_that_inflate_past_the_limit_are_refused(monkeypatch):
+    import tracemalloc
+    import zlib
+
+    from app.invoices import pdf_text
+
+    monkeypatch.setattr(pdf_text, "MAX_INFLATED_BYTES", 1_000_000)
+    bomb = pdf_with_content(zlib.compress(b" " * 30_000_000, 9))
+    tracemalloc.start()
+    try:
+        with pytest.raises(Unreadable) as refused:
+            read_pdf(bomb)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert refused.value.code == "damaged"
+    assert peak < 10_000_000
+
+
+def test_lzw_streams_count_against_the_same_limit():
+    from app.invoices import pdf_text
+
+    # The PDF reference's LZW example: these 9 bytes decode to 10.
+    example = bytes([0x80, 0x0B, 0x60, 0x50, 0x22, 0x0C, 0x0C, 0x85, 0x01])
+    with pdf_text.inflation_budget(10):
+        assert pdf_text.pdftypes.lzwdecode(example) == b"-----A---B"
+    with pdf_text.inflation_budget(9), pytest.raises(pdf_text.TooLarge):
+        pdf_text.pdftypes.lzwdecode(example)
+
+
+def test_stuck_readers_cannot_pile_up(monkeypatch):
+    import threading
+    import time
+
+    from app.invoices import pdf_text
+
+    opened = []
+
+    def stuck(*args, **kwargs):
+        opened.append(1)
+        time.sleep(2.5)  # a C call: the deadline's exception can't land until it returns
+
+    monkeypatch.setattr(pdfplumber, "open", stuck)
+    monkeypatch.setattr(pdf_text, "READER_SLOTS", threading.BoundedSemaphore(1))
+    data = (SAMPLES / "northbeam-nb-24117.pdf").read_bytes()
+    for _ in range(2):
+        with pytest.raises(Unreadable) as refused:
+            read_pdf(data, seconds=0.2)
+        assert refused.value.code == "too_slow"
+    assert len(opened) == 1
+    for thread in threading.enumerate():
+        if thread.name == "invoice-pdf-reader":
+            thread.join(4)
