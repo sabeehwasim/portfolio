@@ -42,7 +42,7 @@ function isoDate(ms: number): string {
 }
 
 /** The instant at which New York's clocks read `msIntoDay` past midnight on `date`. */
-function storeInstant(date: string, msIntoDay: number): Date {
+export function atStoreTime(date: string, msIntoDay: number): Date {
   const target = dateMs(date) + msIntoDay;
   // New York is 4 or 5 hours behind UTC. Guess 5, read the clock there and correct by the difference;
   // the second pass settles the days the clocks change.
@@ -64,7 +64,7 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export function startOfStoreDay(date: string): Date {
-  return storeInstant(date, 0);
+  return atStoreTime(date, 0);
 }
 
 /** The Monday on or before `date`. */
@@ -76,7 +76,7 @@ export function weekStart(date: string): string {
 /** The same New York wall-clock time, `days` calendar days earlier. */
 export function sameTimeDaysAgo(now: Date, days: number): Date {
   const today = storeDate(now);
-  return storeInstant(addDays(today, -days), wallClockMs(now) - dateMs(today));
+  return atStoreTime(addDays(today, -days), wallClockMs(now) - dateMs(today));
 }
 
 /** "Friday, December 11". */
