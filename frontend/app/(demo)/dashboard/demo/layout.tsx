@@ -1,19 +1,11 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
 import { Suspense } from "react";
+import { bricolage } from "@/components/demo/bricolage";
 import { DemoBar } from "@/components/project/DemoBar";
 import { FeedbackProvider, FeedbackRegion } from "@/features/dashboard/components/Feedback";
 import { TopBarSkeleton } from "@/features/dashboard/components/skeletons";
 import { TopBar } from "@/features/dashboard/components/TopBar";
 import { PROJECTS } from "@/lib/projects";
-
-// Loaded here only, so the portfolio pages never download it. Optical sizes tighten the big numbers and headings.
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  axes: ["opsz"],
-  variable: "--font-bricolage",
-  display: "swap",
-});
 
 const dashboard = PROJECTS.find((project) => project.slug === "dashboard");
 

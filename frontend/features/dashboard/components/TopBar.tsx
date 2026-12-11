@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+import { DotwellMark } from "@/components/demo/DotwellMark";
 import { getDemoContext } from "../demo-session";
 import { Tabs } from "./Tabs";
 import { ToPackBadge } from "./ToPackBadge";
@@ -53,9 +54,7 @@ export function TopBarFrame({ children }: { children?: ReactNode }) {
           href="/dashboard/demo"
           className="flex h-14 shrink-0 items-center gap-2.5 text-lg font-extrabold tracking-[-0.01em] lg:h-auto"
         >
-          <span aria-hidden="true" className="grid size-7 place-items-center rounded-[7px] bg-dw-ink">
-            <span className="size-[9px] rounded-full bg-dw-mark" />
-          </span>
+          <DotwellMark />
           Dotwell
         </Link>
         {children}
