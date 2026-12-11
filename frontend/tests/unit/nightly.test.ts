@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
+import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { rateLimits } from "@/db/schema";
-import { type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
+import { products, rateLimits, sandboxes } from "@/db/schema";
+import { createSandbox, purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
+import { NIGHTLY_JOBS, type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
 import { createTestDb } from "../helpers/test-db";
 
 const HOUR = 3600 * 1000;
@@ -61,6 +63,24 @@ describe("with a database", () => {
     expect(await purgeOldRateLimits.run(db, NOW)).toBe(2);
     const left = await db.select({ key: rateLimits.key }).from(rateLimits);
     expect(left).toEqual([{ key: "a:recent" }]);
+  });
+
+  it("purges dashboard copies made more than 24 hours ago, with their rows", async () => {
+    const productsOf = async (id: string) =>
+      (await db.select({ n: count() }).from(products).where(eq(products.sandboxId, id)))[0].n;
+    const old = await createSandbox(db, new Date(NOW.getTime() - 25 * HOUR));
+    const recent = await createSandbox(db, new Date(NOW.getTime() - HOUR));
+    expect(await productsOf(old)).toBe(40);
+
+    expect(purgeOldDashboardSandboxes.name).toBe("purge-old-dashboard-sandboxes");
+    expect(await purgeOldDashboardSandboxes.run(db, NOW)).toBe(1);
+    expect(await db.select({ id: sandboxes.id }).from(sandboxes)).toEqual([{ id: recent }]);
+    expect(await productsOf(old)).toBe(0);
+    expect(await purgeOldDashboardSandboxes.run(db, NOW)).toBe(0);
+  });
+
+  it("runs every project's cleanup each night", () => {
+    expect(NIGHTLY_JOBS.map((job) => job.name)).toEqual(["purge-old-rate-limits", "purge-old-dashboard-sandboxes"]);
   });
 });
 

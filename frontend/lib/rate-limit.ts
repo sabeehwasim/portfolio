@@ -46,3 +46,42 @@ export function clientIp(headers: Headers): string {
 export function hashClientKey(ip: string, secret: string): string {
   return createHash("sha256").update(`${secret}:${ip}`).digest("hex").slice(0, 32);
 }
+
+/**
+ * The network an address belongs to, for limits that a visitor shouldn't dodge by switching addresses: an
+ * IPv4 address as it is, an IPv6 address as its /64 (one home or phone usually holds a whole /64). An IPv4
+ * address carried in IPv6 is unwrapped and a zone index is dropped. Anything else comes back unchanged.
+ */
+export function networkKey(ip: string): string {
+  const address = ip.split("%")[0];
+  if (!address.includes(":")) return ip;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
+  if (mapped) return mapped[1];
+  const hextets = ipv6Hextets(address);
+  if (!hextets) return ip;
+  return `${hextets
+    .slice(0, 4)
+    .map((h) => parseInt(h, 16).toString(16))
+    .join(":")}::/64`;
+}
+
+/** The eight groups of an IPv6 address with "::" expanded, or null if it isn't one. */
+function ipv6Hextets(address: string): string[] | null {
+  const halves = address.split("::");
+  if (halves.length > 2) return null;
+  const groups = (half: string) => (half ? half.split(":") : []);
+  const head = groups(halves[0]);
+  const tail = halves.length === 2 ? groups(halves[1]) : [];
+  // A trailing dotted IPv4 part fills the last two groups.
+  const last = halves.length === 2 ? tail : head;
+  const dotted = last.at(-1)?.split(".");
+  if (dotted?.length === 4) {
+    const bytes = dotted.map(Number);
+    if (bytes.some((b) => !Number.isInteger(b) || b < 0 || b > 255)) return null;
+    last.splice(-1, 1, ((bytes[0] << 8) | bytes[1]).toString(16), ((bytes[2] << 8) | bytes[3]).toString(16));
+  }
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+  const hextets = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  return hextets.every((h) => /^[0-9a-f]{1,4}$/i.test(h)) ? hextets : null;
+}

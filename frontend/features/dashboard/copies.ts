@@ -1,0 +1,56 @@
+import type { Db } from "@/db/client";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { DEMO_LIMITS } from "./limits";
+import { createSandbox, deleteSandbox, findLiveSandbox, hasRoomForCopy, type StorageLimits } from "./sandbox";
+
+/** What a demo action tells the screen: done, a problem with the input, try later, or start again. */
+export type ActionResult =
+  | { status: "ok"; message: string }
+  | { status: "invalid"; message: string }
+  | { status: "busy" }
+  | { status: "expired" };
+
+export type CopyOptions = { currentId: string | null; visitorKey: string; now: Date; storage?: StorageLimits };
+export type CopyResult = { status: "ready"; sandboxId: string } | { status: "busy" };
+
+/** The visitor's live copy if they have one; otherwise a new copy, if the limits and storage allow. */
+export async function openCopy(db: Db, options: CopyOptions): Promise<CopyResult> {
+  if (options.currentId) {
+    const live = await findLiveSandbox(db, options.currentId, options.now);
+    if (live) return { status: "ready", sandboxId: live.id };
+  }
+  return startCopy(db, options);
+}
+
+/** Swaps the visitor's copy for a fresh one. A refused reset leaves the old copy as it was. */
+export async function resetCopy(db: Db, options: CopyOptions): Promise<CopyResult> {
+  const { currentId } = options;
+  return startCopy(db, options, currentId ? () => deleteSandbox(db, currentId) : undefined);
+}
+
+async function startCopy(
+  db: Db,
+  { visitorKey, now, storage }: CopyOptions,
+  beforeRoomCheck?: () => Promise<void>,
+): Promise<CopyResult> {
+  const { allowed } = await checkRateLimit(db, { ...DEMO_LIMITS.start, clientKey: visitorKey, now });
+  if (!allowed) return { status: "busy" };
+  await beforeRoomCheck?.();
+  if (!(await hasRoomForCopy(db, now, storage))) return { status: "busy" };
+  return { status: "ready", sandboxId: await createSandbox(db, now) };
+}
+
+/**
+ * Runs `change` on the visitor's copy: "expired" when the copy is gone or too old, "busy" when the copy has
+ * used up its hourly limit for this kind of action.
+ */
+export async function runInCopy(
+  db: Db,
+  { sandboxId, now, limit }: { sandboxId: string | null; now: Date; limit: "change" | "import" | "export" },
+  change: (sandboxId: string) => Promise<ActionResult>,
+): Promise<ActionResult> {
+  if (!sandboxId || !(await findLiveSandbox(db, sandboxId, now))) return { status: "expired" };
+  const { allowed } = await checkRateLimit(db, { ...DEMO_LIMITS[limit], clientKey: sandboxId, now });
+  if (!allowed) return { status: "busy" };
+  return change(sandboxId);
+}

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { checkRateLimit, clientIp, hashClientKey } from "@/lib/rate-limit";
+import { checkRateLimit, clientIp, hashClientKey, networkKey } from "@/lib/rate-limit";
 import { createTestDb } from "../helpers/test-db";
 
 // 15 seconds into a 60-second window (UTC minutes are multiples of 60 s since the epoch).
@@ -67,5 +67,26 @@ describe("hashClientKey", () => {
 
   it("changes with the secret", () => {
     expect(hashClientKey("1.2.3.4", "secret-one")).not.toBe(hashClientKey("1.2.3.4", "secret-two"));
+  });
+});
+
+describe("networkKey", () => {
+  it("keeps an IPv4 address as it is", () => {
+    expect(networkKey("203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("groups an IPv6 address by its /64, however it is written", () => {
+    expect(networkKey("2001:db8:abcd:12:1:2:3:4")).toBe("2001:db8:abcd:12::/64");
+    expect(networkKey("2001:DB8:ABCD:0012::99")).toBe("2001:db8:abcd:12::/64");
+    expect(networkKey("2001:db8:abcd:13::1")).toBe("2001:db8:abcd:13::/64");
+  });
+
+  it("unwraps an IPv4 address carried in IPv6 and drops a zone", () => {
+    expect(networkKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkKey("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+  });
+
+  it("leaves anything else alone", () => {
+    expect(networkKey("unknown")).toBe("unknown");
   });
 });
