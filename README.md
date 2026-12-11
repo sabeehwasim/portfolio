@@ -30,6 +30,24 @@ because the Vercel CLI creates symlinks.
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` in `frontend/`.
 
+## Database
+
+Postgres on Neon, through Drizzle. The site builds and the home page runs without a database;
+only features that store data need one.
+
+```bash
+# get DATABASE_URL and the other settings from Vercel (from the repository root)
+npx vercel env pull frontend/.env.local
+
+# apply new migrations
+cd frontend && npm run db:migrate
+
+# after changing db/schema, create the next migration (works offline)
+npm run db:generate
+```
+
+Migrations only ever add tables and columns, so a preview and production can share one database.
+
 Unfinished projects (status `hidden`) show on Vercel previews and in `npm run dev`, never in
 production. A local production build hides them too, unless you build with
 `SHOW_HIDDEN_PROJECTS=1` (CI does, so the browser tests cover every project row).
