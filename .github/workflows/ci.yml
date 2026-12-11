@@ -11,6 +11,9 @@ jobs:
       run:
         working-directory: frontend
     # No DATABASE_URL on purpose: the site must build and pass its checks without a database.
+    env:
+      # Build with the unfinished projects shown, so the browser tests cover the project rows.
+      SHOW_HIDDEN_PROJECTS: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

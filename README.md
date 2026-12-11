@@ -29,3 +29,7 @@ On Windows, `vercel dev` needs Developer Mode turned on (Settings → System →
 because the Vercel CLI creates symlinks.
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` in `frontend/`.
+
+Unfinished projects (status `hidden`) show on Vercel previews and in `npm run dev`, never in
+production. A local production build hides them too, unless you build with
+`SHOW_HIDDEN_PROJECTS=1` (CI does, so the browser tests cover every project row).
