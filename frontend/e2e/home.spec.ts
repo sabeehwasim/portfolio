@@ -54,6 +54,26 @@ test("the first hero window fits at 360px and 1280px", async ({ page }) => {
   }
 });
 
+test("pictures load straight from their files on / and /dashboard", async ({ page }) => {
+  // The site deploys as a Vercel service, which has no image optimiser: a /_next/image
+  // address works on a local build but is a 404 once deployed.
+  for (const path of ["/", "/dashboard"]) {
+    await page.goto(path);
+    const pictures = await page.locator("img").all();
+    expect(pictures.length, `pictures on ${path}`).toBeGreaterThan(0);
+    for (const picture of pictures) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).complete)).toBe(true);
+      const { src, width } = await picture.evaluate((img) => {
+        const { currentSrc, naturalWidth } = img as HTMLImageElement;
+        return { src: currentSrc, width: naturalWidth };
+      });
+      expect(new URL(src).pathname, `${src} on ${path}`).not.toBe("/_next/image");
+      expect(width, `${src} on ${path}`).toBeGreaterThan(0);
+    }
+  }
+});
+
 test("the social preview image is served as a PNG", async ({ request }) => {
   const response = await request.get("/opengraph-image");
   expect(response.status()).toBe(200);
