@@ -228,6 +228,30 @@ test("export without a copy goes to the start card", async ({ page }) => {
   expect(response.headers().location).toMatch(/\/dashboard\/demo$/);
 });
 
+test("the demo bar's links show a focus outline that stands out on the dark bar", async ({ page }) => {
+  await page.goto("/dashboard/demo");
+  for (const name of ["Back to portfolio", "View code"]) {
+    await page.keyboard.press("Tab");
+    const link = page.getByRole("link", { name });
+    await expect(link).toBeFocused();
+    // WCAG's 3:1 for a focus indicator, measured against the bar the outline is drawn on.
+    const { style, contrast } = await link.evaluate((el) => {
+      const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const luminance = (color: string) => {
+        const [r, g, b] = channels(color).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      let bar = el.parentElement;
+      while (bar && getComputedStyle(bar).backgroundColor === "rgba(0, 0, 0, 0)") bar = bar.parentElement;
+      const outline = getComputedStyle(el);
+      const [light, dark] = [luminance(outline.outlineColor), luminance(getComputedStyle(bar!).backgroundColor)].sort((a, b) => b - a);
+      return { style: outline.outlineStyle, contrast: (light + 0.05) / (dark + 0.05) };
+    });
+    expect(style, name).toBe("solid");
+    expect(contrast, name).toBeGreaterThanOrEqual(3);
+  }
+});
+
 test("an expired copy offers a new one", async ({ page }) => {
   test.skip(!!process.env.BASE_URL, "needs the local test secret");
   const id = randomUUID();
