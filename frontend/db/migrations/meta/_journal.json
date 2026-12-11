@@ -8,6 +8,13 @@
       "when": 1796995784711,
       "tag": "0000_fluffy_night_thrasher",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797007025116,
+      "tag": "0001_clean_jubilee",
+      "breakpoints": true
     }
   ]
 }

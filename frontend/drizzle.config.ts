@@ -11,7 +11,7 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./db/schema/index.ts",
   out: "./db/migrations",
-  schemaFilter: ["site"],
+  schemaFilter: ["site", "dashboard"],
   // Empty is fine for `db:generate`, which works offline; `db:migrate` needs the real URL.
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
 });

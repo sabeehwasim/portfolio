@@ -46,6 +46,11 @@ describe("drizzle.config", () => {
     expect(await configuredUrl()).toBe("postgres://explicit.test/db");
   });
 
+  it("manages the site and dashboard schemas, so their migrations are generated", async () => {
+    const { default: config } = await import("@/drizzle.config");
+    expect((config as { schemaFilter: string[] }).schemaFilter).toEqual(["site", "dashboard"]);
+  });
+
   it("still loads with no database settings, so `db:generate` works offline", async () => {
     expect(await configuredUrl()).toBe("");
   });

@@ -25,5 +25,7 @@ export default defineConfig({
         url: LOCAL_URL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
+        // A throwaway in-memory database and test-only secrets: local and CI runs never touch Neon.
+        env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret", CRON_SECRET: "e2e-cron-secret" },
       },
 });

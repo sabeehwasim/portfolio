@@ -1,4 +1,5 @@
-import { type ConsoleMessage, expect, test } from "@playwright/test";
+import type { ConsoleMessage } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const UPWORK = "https://www.upwork.com/freelancers/~0165cc775e118565a3";
 
