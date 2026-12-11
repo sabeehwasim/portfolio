@@ -36,6 +36,31 @@ export type OrderExportRow = {
   shipBy: string;
 };
 
+/** One line of an order, as its page shows it. */
+export type OrderLine = {
+  productId: number;
+  name: string;
+  variant: string;
+  sku: string;
+  colour: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineCents: number;
+};
+
+export type OrderDetail = {
+  id: number;
+  number: number;
+  customerName: string;
+  shipCity: string;
+  status: OrderStatus;
+  placedAt: Date;
+  shipBy: string;
+  statusChangedAt: Date;
+  totalCents: number;
+  lines: OrderLine[];
+};
+
 /** How many days before today each placed filter reaches back, counting today as the first day. */
 const PLACED_DAYS_BACK: Record<Exclude<PlacedFilter, "all">, number> = { today: 0, "7d": 6, "30d": 29 };
 
@@ -114,6 +139,64 @@ export async function ordersForExport(
     .from(orders)
     .where(matching(db, sandboxId, params, now))
     .orderBy(...ORDERINGS[params.sort]);
+}
+
+/** One order in one copy, with its lines in product order, or null when the copy has no order with that number. */
+export async function getOrderByNumber(db: Db, sandboxId: string, number: number): Promise<OrderDetail | null> {
+  // One trip: the order joined to its lines. A left join keeps an order even if it had no lines.
+  const rows = await db
+    .select({
+      id: orders.id,
+      number: orders.number,
+      customerName: orders.customerName,
+      shipCity: orders.shipCity,
+      status: orders.status,
+      placedAt: orders.placedAt,
+      shipBy: orders.shipBy,
+      statusChangedAt: orders.statusChangedAt,
+      totalCents: orders.totalCents,
+      productId: orderItems.productId,
+      name: products.name,
+      variant: products.variant,
+      sku: products.sku,
+      colour: products.colour,
+      quantity: orderItems.quantity,
+      unitPriceCents: orderItems.unitPriceCents,
+    })
+    .from(orders)
+    .leftJoin(orderItems, and(eq(orderItems.sandboxId, orders.sandboxId), eq(orderItems.orderId, orders.id)))
+    .leftJoin(products, and(eq(products.sandboxId, orderItems.sandboxId), eq(products.id, orderItems.productId)))
+    .where(and(eq(orders.sandboxId, sandboxId), eq(orders.number, number)))
+    .orderBy(asc(orderItems.productId));
+  const [first] = rows;
+  if (!first) return null;
+
+  const lines: OrderLine[] = [];
+  for (const row of rows) {
+    if (row.productId === null || row.quantity === null || row.unitPriceCents === null) continue;
+    lines.push({
+      productId: row.productId,
+      name: row.name ?? "",
+      variant: row.variant ?? "",
+      sku: row.sku ?? "",
+      colour: row.colour ?? "",
+      quantity: row.quantity,
+      unitPriceCents: row.unitPriceCents,
+      lineCents: row.quantity * row.unitPriceCents,
+    });
+  }
+  return {
+    id: first.id,
+    number: first.number,
+    customerName: first.customerName,
+    shipCity: first.shipCity,
+    status: first.status,
+    placedAt: first.placedAt,
+    shipBy: first.shipBy,
+    statusChangedAt: first.statusChangedAt,
+    totalCents: first.totalCents,
+    lines,
+  };
 }
 
 /** The orders in one copy that pass the status, placed and search filters. */

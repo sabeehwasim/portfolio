@@ -70,3 +70,23 @@ export function OrdersSkeleton() {
   );
 }
 
+/** One order in outline: the heading row, then the items and customer panels side by side on wide screens. */
+export function OrderDetailSkeleton() {
+  return (
+    <div>
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden="true">
+        <Bar className="mb-3 h-4 w-28" />
+        <div className="mb-[18px] flex items-center gap-4">
+          <Bar className="h-[34px] w-56" />
+          <Bar className="h-7 w-24 rounded-full" />
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className={`${panel} h-72`} />
+          <div className={`${panel} h-60`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+

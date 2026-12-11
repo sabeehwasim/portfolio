@@ -5,7 +5,13 @@ import type { Db } from "@/db/client";
 import { orderItems, orders, products } from "@/db/schema";
 import { setOrdersStatus } from "@/features/dashboard/mutations";
 import { type OrderParams, type OrderSort, parseOrderParams } from "@/features/dashboard/params";
-import { listOrders, type OrderExportRow, ordersForExport, PAGE_SIZE } from "@/features/dashboard/queries/orders";
+import {
+  getOrderByNumber,
+  listOrders,
+  type OrderExportRow,
+  ordersForExport,
+  PAGE_SIZE,
+} from "@/features/dashboard/queries/orders";
 import { createSandbox } from "@/features/dashboard/sandbox";
 import { addDays, storeDate } from "@/features/dashboard/time";
 import { createTestDb } from "../../helpers/test-db";
@@ -183,3 +189,50 @@ describe("the orders list", () => {
     expect(await setOrdersStatus(db, copy, [99_999], "packed", later)).toBe(0);
   });
 });
+
+describe("one order", () => {
+  let db: Db;
+  let copy: string;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    copy = await createSandbox(db, NOW);
+  });
+
+  it("returns an order's lines, adding up to its total, from its own copy only", async () => {
+    const other = await createSandbox(db, NOW);
+    const [order] = await allOrders(db, copy).orderBy(orders.id).limit(1);
+    const later = new Date(NOW.getTime() + 60_000);
+    await db
+      .update(orders)
+      .set({ status: "refunded", statusChangedAt: later, customerName: "Someone Else" })
+      .where(and(eq(orders.sandboxId, other), eq(orders.number, order.number)));
+
+    const detail = await getOrderByNumber(db, copy, order.number);
+    expect(detail).toMatchObject({
+      id: order.id,
+      number: order.number,
+      customerName: order.customerName,
+      shipCity: order.shipCity,
+      status: order.status,
+      placedAt: order.placedAt,
+      shipBy: order.shipBy,
+      statusChangedAt: order.statusChangedAt,
+      totalCents: order.totalCents,
+    });
+    const lines = detail?.lines ?? [];
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line.lineCents).toBe(line.quantity * line.unitPriceCents);
+      expect(line).toEqual(expect.objectContaining({ name: expect.any(String), sku: expect.any(String), colour: expect.any(String) }));
+    }
+    expect(lines.reduce((sum, line) => sum + line.lineCents, 0)).toBe(order.totalCents);
+    expect(lines.map((line) => line.productId)).toEqual([...lines.map((line) => line.productId)].sort(ascending));
+  });
+
+  it("returns null for a number not in the copy", async () => {
+    expect(await getOrderByNumber(db, copy, 99_999)).toBeNull();
+    expect(await getOrderByNumber(db, "00000000-0000-4000-8000-000000000000", 10_001)).toBeNull();
+  });
+});
+

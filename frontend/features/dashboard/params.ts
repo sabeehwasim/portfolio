@@ -57,6 +57,11 @@ export function withoutFilters(params: OrderParams): OrderParams {
   return { ...ORDER_DEFAULTS, sort: params.sort };
 }
 
+/** The number in an order's address (`/dashboard/demo/orders/10482`): 1 to 9 digits, or null for anything else. */
+export function parseOrderNumber(raw: string): number | null {
+  return /^\d{1,9}$/.test(raw) ? Number(raw) : null;
+}
+
 /** The browser's search params in the shape Next.js gives a page, so `parseOrderParams` reads both. */
 export function searchParamsOf(search: URLSearchParams): SearchParams {
   const record: Record<string, string[]> = {};

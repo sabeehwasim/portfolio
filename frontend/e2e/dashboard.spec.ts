@@ -61,6 +61,15 @@ test("main flow", async ({ page }) => {
   await page.getByRole("link", { name: "Export CSV" }).click();
   expect((await download).suggestedFilename()).toMatch(/^dotwell-orders-\d{4}-\d{2}-\d{2}\.csv$/);
 
+  // Order detail: open the first order and change its status from the same menu.
+  await page.locator("tbody tr").first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Order #\d+$/ })).toBeVisible();
+  const detailStatus = page.getByRole("button", { name: /status of order/ });
+  await detailStatus.click();
+  await page.getByRole("menuitemradio", { name: "Delivered" }).click();
+  await expect(page.getByRole("status")).toContainText("marked delivered");
+  await expect(detailStatus).toHaveText("Delivered");
+
   // Later tasks add their steps here, before the reset.
 
   await tabs.getByRole("link", { name: "Today" }).click();

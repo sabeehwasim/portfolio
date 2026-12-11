@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { orderSearch, ordersHref, parseOrderParams, searchParamsOf, withoutFilters } from "@/features/dashboard/params";
+import {
+  orderSearch,
+  ordersHref,
+  parseOrderNumber,
+  parseOrderParams,
+  searchParamsOf,
+  withoutFilters,
+} from "@/features/dashboard/params";
 
 describe("the orders list's URL", () => {
   it("defaults everything that is missing", () => {
@@ -50,4 +57,13 @@ describe("the orders list's URL", () => {
     expect(ordersHref(withoutFilters(params))).toBe("/dashboard/demo/orders?sort=total");
     expect(ordersHref(withoutFilters(parseOrderParams({ status: "packed", page: "4" })))).toBe("/dashboard/demo/orders");
   });
+
+  it("reads an order number from an order's address: 1 to 9 digits, or nothing", () => {
+    expect(parseOrderNumber("10482")).toBe(10482);
+    expect(parseOrderNumber("999999999")).toBe(999_999_999);
+    for (const raw of ["", "abc", "-5", "1.5", "1e3", "1234567890", "#10482", " 10482", "10482 "]) {
+      expect(parseOrderNumber(raw)).toBeNull();
+    }
+  });
 });
+
