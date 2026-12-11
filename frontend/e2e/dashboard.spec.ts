@@ -150,6 +150,31 @@ test("demo pages fit a 360px phone", async ({ page }) => {
   // Later tasks add Orders and an order's page here.
 });
 
+test("demo pages fit a tablet either way up", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+  const tabs = [
+    ["/dashboard/demo", "Today"],
+    ["/dashboard/demo/orders", "Orders"],
+    ["/dashboard/demo/inventory", "Inventory"],
+    ["/dashboard/demo/reports?period=30", "Reports"],
+  ] as const;
+  // The top bar needs about 910px on one row, so narrower screens give the tabs a row of their own.
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 1024 });
+    for (const [path, heading] of tabs) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${path} at ${width}px`).toBe(0);
+    }
+  }
+});
+
 test("a sub-page without a copy goes to the start card", async ({ page }) => {
   await page.goto("/dashboard/demo/orders");
   await expect(page).toHaveURL(/\/dashboard\/demo$/);

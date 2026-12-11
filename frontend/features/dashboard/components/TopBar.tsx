@@ -27,14 +27,17 @@ export async function TopBar() {
   );
 }
 
-/** The bar and its logo, shared with the loading placeholder so the bar doesn't move when it fills in. */
+/**
+ * The bar and its logo, shared with the loading placeholder so the bar doesn't move when it fills in. Everything
+ * fits on one row from 1024px; below that the tabs take a row of their own (see Tabs).
+ */
 export function TopBarFrame({ children }: { children?: ReactNode }) {
   return (
     <header className="border-b border-dw-line bg-dw-surface">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-3 px-5 md:h-[59px] md:flex-nowrap md:gap-x-7 md:px-8 xl:px-15">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-3 px-5 md:gap-x-7 md:px-8 lg:h-[59px] lg:flex-nowrap xl:px-15">
         <Link
           href="/dashboard/demo"
-          className="flex h-14 shrink-0 items-center gap-2.5 text-lg font-extrabold tracking-[-0.01em] md:h-auto"
+          className="flex h-14 shrink-0 items-center gap-2.5 text-lg font-extrabold tracking-[-0.01em] lg:h-auto"
         >
           <span aria-hidden="true" className="grid size-7 place-items-center rounded-[7px] bg-dw-ink">
             <span className="size-[9px] rounded-full bg-dw-mark" />
