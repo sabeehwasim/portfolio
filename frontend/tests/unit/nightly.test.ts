@@ -1,0 +1,98 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { GET } from "@/app/api/cron/nightly/route";
+import { rateLimits } from "@/db/schema";
+import { type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
+import { createTestDb } from "../helpers/test-db";
+
+const HOUR = 3600 * 1000;
+const NOW = new Date("2026-12-11T03:00:00Z");
+
+describe("isAuthorizedCron", () => {
+  it.each([undefined, ""])("rejects everything when the secret is %j", (secret) => {
+    for (const header of [null, "Bearer ", "Bearer undefined"]) {
+      expect(isAuthorizedCron(header, secret)).toBe(false);
+    }
+  });
+
+  it("accepts only the exact bearer token", () => {
+    expect(isAuthorizedCron("Bearer s3cret", "s3cret")).toBe(true);
+    for (const header of [null, "s3cret", "Bearer S3CRET", "Bearer s3cret ", "Bearer s3cre"]) {
+      expect(isAuthorizedCron(header, "s3cret")).toBe(false);
+    }
+  });
+});
+
+describe("runNightlyJobs", () => {
+  it("runs every job and reports a failing one without stopping", async () => {
+    const db = await createTestDb();
+    const job = (name: string, run: NightlyJob["run"]): NightlyJob => ({ name, run });
+    const results = await runNightlyJobs(
+      db,
+      [
+        job("first", async () => 2),
+        job("second", async () => {
+          throw new Error("boom");
+        }),
+        job("third", async () => 0),
+      ],
+      NOW,
+    );
+    expect(results).toEqual([
+      { name: "first", removed: 2 },
+      { name: "second", error: "boom" },
+      { name: "third", removed: 0 },
+    ]);
+  });
+});
+
+describe("purgeOldRateLimits", () => {
+  it("removes rate-limit rows older than a day and keeps newer ones", async () => {
+    const db = await createTestDb();
+    await db.insert(rateLimits).values([
+      { key: "a:old", windowStart: new Date(NOW.getTime() - 25 * HOUR), count: 1 },
+      { key: "b:old", windowStart: new Date(NOW.getTime() - 25 * HOUR), count: 3 },
+      { key: "a:recent", windowStart: new Date(NOW.getTime() - 23 * HOUR), count: 1 },
+    ]);
+    expect(purgeOldRateLimits.name).toBe("purge-old-rate-limits");
+    expect(await purgeOldRateLimits.run(db, NOW)).toBe(2);
+    const left = await db.select({ key: rateLimits.key }).from(rateLimits);
+    expect(left).toEqual([{ key: "a:recent" }]);
+  });
+});
+
+describe("GET /api/cron/nightly", () => {
+  let saved: string | undefined;
+
+  beforeEach(() => {
+    saved = process.env.CRON_SECRET;
+  });
+
+  afterEach(() => {
+    if (saved === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = saved;
+  });
+
+  it("refuses every call when CRON_SECRET is not set", async () => {
+    delete process.env.CRON_SECRET;
+    const response = await GET(
+      new Request("http://localhost/api/cron/nightly", { headers: { authorization: "Bearer undefined" } }),
+    );
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "Unauthorized" });
+  });
+
+  it("refuses every call when CRON_SECRET is empty", async () => {
+    process.env.CRON_SECRET = "";
+    const response = await GET(new Request("http://localhost/api/cron/nightly", { headers: { authorization: "Bearer " } }));
+    expect(response.status).toBe(401);
+  });
+
+  it("refuses a wrong token", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    const response = await GET(
+      new Request("http://localhost/api/cron/nightly", { headers: { authorization: "Bearer nope" } }),
+    );
+    expect(response.status).toBe(401);
+  });
+});
