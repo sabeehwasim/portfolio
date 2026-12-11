@@ -26,9 +26,9 @@ describe("buildSitemap", () => {
 });
 
 describe("robots", () => {
-  it("allows the site, keeps crawlers out of the API, and points at the sitemap", () => {
+  it("allows the site, keeps crawlers out of the API and the demos, and points at the sitemap", () => {
     const result = robots();
-    expect(result.rules).toEqual({ userAgent: "*", allow: "/", disallow: "/api/" });
+    expect(result.rules).toEqual({ userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/demo"] });
     expect(result.sitemap).toBe("https://sabeehwasim.vercel.app/sitemap.xml");
   });
 });

@@ -49,6 +49,7 @@ test("an unknown address shows the not-found page", async ({ page }) => {
   const response = await page.goto("/no-such-page");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
 });
 
 test("keyboard users start at the name link, with a visible focus outline", async ({ page }) => {

@@ -3,7 +3,8 @@ import { SITE } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: "/api/" },
+    // Demo pages hold per-visitor copies of sample data: nothing there is worth indexing.
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/demo"] },
     sitemap: `${SITE.url}/sitemap.xml`,
   };
 }

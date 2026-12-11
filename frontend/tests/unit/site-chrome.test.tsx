@@ -44,4 +44,13 @@ describe("NotFound", () => {
     expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to the portfolio" })).toHaveAttribute("href", "/");
   });
+
+  // Unmatched URLs and notFound() calls render the root 404 inside the root layout only,
+  // so the page has to bring the site's chrome with it.
+  it("keeps the site's nav and footer", () => {
+    render(<NotFound />);
+    expect(screen.getByRole("link", { name: "Sabeeh Wasim" })).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  });
 });
