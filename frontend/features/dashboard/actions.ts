@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
@@ -43,11 +43,12 @@ export async function resetDemoAction(): Promise<OpenState> {
 async function switchCopy(make: typeof openCopy): Promise<OpenState> {
   const jar = await cookies();
   const secret = sessionSecret();
-  const result = await make(getDb(), {
+  const options = {
     currentId: verifySandboxCookie(jar.get(DEMO_COOKIE)?.value, secret),
     visitorKey: visitorKey(await headers(), secret),
     now: new Date(),
-  });
+  };
+  const result = await busyIfDatabaseFails(() => make(getDb(), options));
   if (result.status === "busy") return { status: "busy" };
   jar.set(DEMO_COOKIE, signSandboxId(result.sandboxId, secret), demoCookieOptions(deploymentEnv()));
   redirect("/dashboard/demo");
@@ -145,13 +146,15 @@ export async function previewImportAction(_previous: ImportState, form: FormData
     csv = await file.text();
     fileName = file.name;
   }
-  const db = getDb();
   const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());
-  return runInCopy(db, { sandboxId, now: new Date(), limit: "import" }, async (id): Promise<ImportState> => {
-    const parsed = parseImportCsv(csv);
-    if (!parsed.ok) return { status: "error", message: parsed.reason };
-    const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
-    return { status: "preview", csv, fileName, preview };
+  return busyIfDatabaseFails(() => {
+    const db = getDb();
+    return runInCopy(db, { sandboxId, now: new Date(), limit: "import" }, async (id): Promise<ImportState> => {
+      const parsed = parseImportCsv(csv);
+      if (!parsed.ok) return { status: "error", message: parsed.reason };
+      const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
+      return { status: "preview", csv, fileName, preview };
+    });
   });
 }
 
@@ -165,23 +168,25 @@ export async function applyImportAction(_previous: ImportState, form: FormData):
   if (new TextEncoder().encode(csv).byteLength > IMPORT_MAX_BYTES) {
     return { status: "error", message: FILE_REASONS.tooLarge };
   }
-  const db = getDb();
   const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());
-  const result = await runInCopy(db, { sandboxId, now: new Date(), limit: "change" }, async (id): Promise<ImportState> => {
-    const parsed = parseImportCsv(csv);
-    if (!parsed.ok) return { status: "error", message: parsed.reason };
-    const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
-    try {
-      const applied = await applyImport(db, id, preview);
-      return { status: "applied", message: `Applied ${applied} ${applied === 1 ? "change" : "changes"}` };
-    } catch (error) {
-      // Another tab added one of these products first. The statement changed nothing.
-      if (!isUniqueViolation(error)) throw error;
-      return {
-        status: "error",
-        message: "Nothing was applied, because these products changed in the meantime. Preview the file again.",
-      };
-    }
+  const result = await busyIfDatabaseFails(() => {
+    const db = getDb();
+    return runInCopy(db, { sandboxId, now: new Date(), limit: "change" }, async (id): Promise<ImportState> => {
+      const parsed = parseImportCsv(csv);
+      if (!parsed.ok) return { status: "error", message: parsed.reason };
+      const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
+      try {
+        const applied = await applyImport(db, id, preview);
+        return { status: "applied", message: `Applied ${applied} ${applied === 1 ? "change" : "changes"}` };
+      } catch (error) {
+        // Another tab added one of these products first. The statement changed nothing.
+        if (!isUniqueViolation(error)) throw error;
+        return {
+          status: "error",
+          message: "Nothing was applied, because these products changed in the meantime. Preview the file again.",
+        };
+      }
+    });
   });
   if (result.status === "applied") refresh();
   return result;
@@ -191,10 +196,26 @@ export async function applyImportAction(_previous: ImportState, form: FormData):
 async function changeCopy(
   change: (db: Db, sandboxId: string, now: Date) => Promise<ActionResult>,
 ): Promise<ActionResult> {
-  const db = getDb();
   const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());
   const now = new Date();
-  const result = await runInCopy(db, { sandboxId, now, limit: "change" }, (id) => change(db, id, now));
+  const result = await busyIfDatabaseFails(() => {
+    const db = getDb();
+    return runInCopy(db, { sandboxId, now, limit: "change" }, (id) => change(db, id, now));
+  });
   if (result.status === "ok") refresh();
   return result;
+}
+
+/**
+ * Runs an action's database work. When the database can't be reached the visitor gets the busy message, as when a
+ * limit says no, rather than an error page; the failure itself goes to the server log.
+ */
+async function busyIfDatabaseFails<T>(work: () => Promise<T>): Promise<T | { status: "busy" }> {
+  try {
+    return await work();
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Dashboard demo: a database call failed", error);
+    return { status: "busy" };
+  }
 }

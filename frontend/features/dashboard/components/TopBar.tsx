@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { getDemoContext } from "../demo-session";
 import { Tabs } from "./Tabs";
@@ -10,8 +11,7 @@ import { TopSearch } from "./TopSearch";
  * The Orders badge needs its own query, so it fills in after the bar rather than holding it back.
  */
 export async function TopBar() {
-  const { session } = await getDemoContext();
-  if (session.state !== "live") return <TopBarFrame />;
+  if (!(await hasLiveCopy())) return <TopBarFrame />;
   return (
     <TopBarFrame>
       <Tabs
@@ -25,6 +25,20 @@ export async function TopBar() {
       <ImportLink />
     </TopBarFrame>
   );
+}
+
+/**
+ * Whether the visitor has a copy to work in. The bar sits in the layout, outside the demo's error page, so when the
+ * database can't say it shows its logo alone and leaves the explaining to the page below it.
+ */
+async function hasLiveCopy(): Promise<boolean> {
+  try {
+    return (await getDemoContext()).session.state === "live";
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Dashboard demo: the top bar couldn't look up the copy", error);
+    return false;
+  }
 }
 
 /**

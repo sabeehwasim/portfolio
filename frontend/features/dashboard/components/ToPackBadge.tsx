@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { getDemoContext } from "../demo-session";
 import { countToPack } from "../queries/today";
 
@@ -7,10 +8,8 @@ import { countToPack } from "../queries/today";
  * calculations drop a span's leading space.
  */
 export async function ToPackBadge() {
-  const { session, db } = await getDemoContext();
-  if (session.state !== "live" || !db) return null;
-  const count = await countToPack(db, session.sandboxId);
-  if (count === 0) return null;
+  const count = await toPackCount();
+  if (!count) return null;
   return (
     <>
       {" "}
@@ -19,4 +18,17 @@ export async function ToPackBadge() {
       </small>
     </>
   );
+}
+
+/** Orders waiting to be packed; null without a live copy, or when the database can't say (the badge is extra). */
+async function toPackCount(): Promise<number | null> {
+  try {
+    const { session, db } = await getDemoContext();
+    if (session.state !== "live" || !db) return null;
+    return await countToPack(db, session.sandboxId);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Dashboard demo: the Orders badge couldn't count the orders to pack", error);
+    return null;
+  }
 }
