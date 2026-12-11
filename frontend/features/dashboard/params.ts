@@ -23,7 +23,7 @@ const MAX_QUERY = 100;
 export function parseOrderParams(sp: SearchParams): OrderParams {
   const statuses = values(sp.status);
   return {
-    q: (first(sp.q) ?? "").trim().slice(0, MAX_QUERY).trim(),
+    q: trimmed(first(sp.q)),
     statuses: ORDER_STATUSES.filter((status) => statuses.includes(status)),
     placed: oneOf(PLACED_FILTERS, first(sp.placed)) ?? ORDER_DEFAULTS.placed,
     sort: oneOf(ORDER_SORTS, first(sp.sort)) ?? ORDER_DEFAULTS.sort,
@@ -72,6 +72,61 @@ export function searchParamsOf(search: URLSearchParams): SearchParams {
 /** True when anything narrows the list, so "Clear filters" has something to clear. */
 export function hasOrderFilters(params: OrderParams): boolean {
   return params.q !== "" || params.statuses.length > 0 || params.placed !== ORDER_DEFAULTS.placed;
+}
+
+export const INVENTORY_SORTS = ["cover", "stock", "name"] as const;
+export type InventorySort = (typeof INVENTORY_SORTS)[number];
+
+/** Everything about the inventory list that lives in its URL. */
+export type InventoryParams = { q: string; category: string | null; lowOnly: boolean; sort: InventorySort };
+
+/** The list as it first opens: every product, soonest to sell out first. */
+export const INVENTORY_DEFAULTS: InventoryParams = { q: "", category: null, lowOnly: false, sort: "cover" };
+
+/**
+ * Reads the inventory list's URL the way `parseOrderParams` reads the orders list's. Only `low=1` turns on
+ * "Running low only". The category isn't checked against the copy's here: one the copy doesn't have, as in a
+ * link from another copy, matches nothing.
+ */
+export function parseInventoryParams(sp: SearchParams): InventoryParams {
+  return {
+    q: trimmed(first(sp.q)),
+    category: trimmed(first(sp.category)) || null,
+    lowOnly: first(sp.low) === "1",
+    sort: oneOf(INVENTORY_SORTS, first(sp.sort)) ?? INVENTORY_DEFAULTS.sort,
+  };
+}
+
+/** The search string for `params` with `change` applied, such as "?category=Pens&low=1", or "" for the defaults. */
+export function inventorySearch(params: InventoryParams, change: Partial<InventoryParams> = {}): string {
+  const next = { ...params, ...change };
+  const search = new URLSearchParams();
+  if (next.q) search.set("q", next.q);
+  if (next.category) search.set("category", next.category);
+  if (next.lowOnly) search.set("low", "1");
+  if (next.sort !== INVENTORY_DEFAULTS.sort) search.set("sort", next.sort);
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+/** The inventory page's address for `params` with `change` applied. */
+export function inventoryHref(params: InventoryParams, change: Partial<InventoryParams> = {}): string {
+  return `/dashboard/demo/inventory${inventorySearch(params, change)}`;
+}
+
+/** The list with every filter cleared. The sort stays, as it hides nothing. */
+export function withoutInventoryFilters(params: InventoryParams): InventoryParams {
+  return { ...INVENTORY_DEFAULTS, sort: params.sort };
+}
+
+/** True when anything narrows the list, so "Clear filters" has something to clear. */
+export function hasInventoryFilters(params: InventoryParams): boolean {
+  return params.q !== "" || params.category !== null || params.lowOnly;
+}
+
+/** Text from the URL without outer spaces, cut to a length a search box would hold. */
+function trimmed(value: string | undefined): string {
+  return (value ?? "").trim().slice(0, MAX_QUERY).trim();
 }
 
 function values(value: string | string[] | undefined): string[] {

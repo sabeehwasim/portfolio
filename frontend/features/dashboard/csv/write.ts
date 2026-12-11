@@ -1,4 +1,5 @@
 import { STATUS_LABELS } from "../copy";
+import type { InventoryExportRow } from "../queries/inventory";
 import type { OrderExportRow } from "../queries/orders";
 import { storeDate, storeDateTime } from "../time";
 
@@ -37,6 +38,26 @@ export function ordersCsv(rows: OrderExportRow[]): string {
       (row.totalCents / 100).toFixed(2),
       STATUS_LABELS[row.status],
       row.shipBy,
+    ]),
+  );
+}
+
+/**
+ * The inventory export, in the import's columns and with prices in dollars as the import reads them, so a file
+ * can be changed in a spreadsheet and imported back.
+ */
+export function inventoryCsv(rows: InventoryExportRow[]): string {
+  return toCsv(
+    ["sku", "name", "variant", "category", "colour", "price", "stock", "reorder_point"],
+    rows.map((row) => [
+      row.sku,
+      row.name,
+      row.variant,
+      row.category,
+      row.colour,
+      (row.priceCents / 100).toFixed(2),
+      row.stock,
+      row.reorderPoint,
     ]),
   );
 }

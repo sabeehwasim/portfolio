@@ -7,9 +7,9 @@ import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
 import { STATUS_LABELS } from "./copy";
-import { bulkStatusInput, restockInput, statusInput } from "./inputs";
+import { bulkStatusInput, productNumberInput, restockInput, statusInput } from "./inputs";
 import { visitorKey } from "./limits";
-import { restockProduct, setOrderStatus, setOrdersStatus } from "./mutations";
+import { restockProduct, setOrderStatus, setOrdersStatus, updateProductNumber } from "./mutations";
 import { DEMO_COOKIE, demoCookieOptions, sessionSecret, signSandboxId, verifySandboxCookie } from "./session";
 
 /** What the start, expired and reset forms show: nothing yet, or the busy message. */
@@ -81,6 +81,27 @@ export async function restockAction(_previous: ActionResult | null, form: FormDa
     const product = await restockProduct(db, sandboxId, productId, units);
     if (!product) return { status: "invalid", message: "That product isn't in your demo copy." };
     return { status: "ok", message: `${product.name}, ${product.variant} restocked to ${product.stock}` };
+  });
+}
+
+/** Sets one product's stock or reorder point, from the inventory table. */
+export async function updateProductAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const input = productNumberInput.safeParse({
+    productId: form.get("productId"),
+    field: form.get("field"),
+    value: form.get("value"),
+  });
+  if (!input.success) {
+    // Only the number has words a visitor can act on; anything else is a hand-made request.
+    const [issue] = input.error.issues;
+    return { status: "invalid", message: issue.path[0] === "value" ? issue.message : "Choose a product and a number." };
+  }
+  const { productId, field, value } = input.data;
+  return changeCopy(async (db, sandboxId) => {
+    const product = await updateProductNumber(db, sandboxId, productId, field, value);
+    if (!product) return { status: "invalid", message: "That product isn't in your demo copy." };
+    const what = field === "stock" ? "Stock" : "Reorder point";
+    return { status: "ok", message: `${what} for ${product.name}, ${product.variant} set to ${value}` };
   });
 }
 

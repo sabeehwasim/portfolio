@@ -70,6 +70,24 @@ test("main flow", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("marked delivered");
   await expect(detailStatus).toHaveText("Delivered");
 
+  // Inventory: show only what is running low, change a stock level in place, export.
+  await tabs.getByRole("link", { name: "Inventory" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Running low only" }).check();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/low=1/);
+  const states = page.getByTestId("stock-state");
+  await expect(states.first()).toBeVisible();
+  for (const state of await states.allTextContents()) expect(["Low", "Out of stock"]).toContain(state);
+  await page.getByRole("button", { name: /^Edit stock for / }).first().click();
+  const stockField = page.getByRole("spinbutton", { name: /^Stock for / });
+  await stockField.fill("40");
+  await stockField.press("Enter");
+  await expect(page.getByRole("status")).toContainText("set to 40");
+  const inventoryDownload = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  expect((await inventoryDownload).suggestedFilename()).toMatch(/^dotwell-inventory-\d{4}-\d{2}-\d{2}\.csv$/);
+
   // Later tasks add their steps here, before the reset.
 
   await tabs.getByRole("link", { name: "Today" }).click();
@@ -86,7 +104,11 @@ test("demo pages fit a 360px phone", async ({ page }) => {
   await page.getByRole("button", { name: "Open the demo" }).click();
   await expect(today(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // Later tasks add Orders, an order's page, Inventory, Import and Reports here.
+  // Inventory's table is wider than a phone: it scrolls inside its panel, never the page.
+  await page.goto("/dashboard/demo/inventory");
+  await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // Later tasks add Orders, an order's page, Import and Reports here.
 });
 
 test("a sub-page without a copy goes to the start card", async ({ page }) => {

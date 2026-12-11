@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gt, gte, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products } from "@/db/schema";
-import { daysOfCover, SALES_WINDOW_MS, sellsOutSoon, type WeekSales, weekSales } from "../metrics";
+import { daysOfCover, SALES_WINDOW_MS, sellsOutSoon, soonestToSellOut, type WeekSales, weekSales } from "../metrics";
 import { addDays, startOfStoreDay, storeDate, weekStart } from "../time";
 import { type ItemChip, itemChips } from "./items";
 
@@ -120,12 +120,6 @@ async function runningLow(db: Db, sandboxId: string, now: Date): Promise<TodayDa
     soon: low.filter((row) => sellsOutSoon(row.daysOfCover)).length,
     rows: low.slice(0, LIST_LIMIT),
   };
-}
-
-/** Sold out first, then the fewest days of stock left, then products with no recent sales to judge a pace by. */
-function soonestToSellOut(a: LowRow, b: LowRow): number {
-  const group = (row: LowRow) => (row.stock <= 0 ? 0 : row.daysOfCover === null ? 2 : 1);
-  return group(a) - group(b) || (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0) || a.id - b.id;
 }
 
 /** Orders from last Monday on: this week so far, and all of last week for the grey bars. */

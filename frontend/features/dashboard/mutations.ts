@@ -64,3 +64,19 @@ export async function restockProduct(
     .returning({ name: products.name, variant: products.variant, stock: products.stock });
   return product ?? null;
 }
+
+/** Sets one product's stock or reorder point in one copy. Null when the copy has no such product. */
+export async function updateProductNumber(
+  db: Db,
+  sandboxId: string,
+  productId: number,
+  field: "stock" | "reorderPoint",
+  value: number,
+): Promise<{ name: string; variant: string } | null> {
+  const [product] = await db
+    .update(products)
+    .set(field === "stock" ? { stock: value } : { reorderPoint: value })
+    .where(and(eq(products.sandboxId, sandboxId), eq(products.id, productId)))
+    .returning({ name: products.name, variant: products.variant });
+  return product ?? null;
+}

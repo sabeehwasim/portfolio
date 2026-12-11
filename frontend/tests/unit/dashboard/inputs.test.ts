@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { bulkStatusInput, restockInput, statusInput } from "@/features/dashboard/inputs";
+import { bulkStatusInput, productNumberInput, restockInput, statusInput } from "@/features/dashboard/inputs";
 
 const UNITS_MESSAGE = "Enter a whole number of units from 1 to 10,000.";
 
@@ -38,4 +38,20 @@ describe("action inputs", () => {
     );
     expect(bulkStatusInput.safeParse({ orderIds: ["4"], status: "delivered" }).success).toBe(false);
   });
+
+  it("takes a whole number from 0 to 100,000 for an inline stock or reorder point edit", () => {
+    const message = "Enter a whole number from 0 to 100,000.";
+    expect(productNumberInput.parse({ productId: "4", field: "stock", value: "40" })).toEqual({
+      productId: 4,
+      field: "stock",
+      value: 40,
+    });
+    expect(productNumberInput.parse({ productId: "4", field: "reorderPoint", value: "0" })).toMatchObject({ value: 0 });
+    expect(productNumberInput.parse({ productId: "4", field: "stock", value: "100000" })).toMatchObject({ value: 100_000 });
+    for (const value of ["", "  ", "-1", "100001", "1.5", "abc", null]) {
+      expect(productNumberInput.safeParse({ productId: "4", field: "stock", value }).error?.issues[0].message).toBe(message);
+    }
+    expect(productNumberInput.safeParse({ productId: "4", field: "priceCents", value: "1" }).success).toBe(false);
+  });
 });
+

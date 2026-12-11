@@ -6,6 +6,7 @@ import { MAX_ID } from "../inputs";
 import type { OrderParams, OrderSort, PlacedFilter } from "../params";
 import { addDays, startOfStoreDay, storeDate } from "../time";
 import { type ItemChip, itemChips } from "./items";
+import { containsPattern } from "./like";
 
 /** The orders page shows this many orders at a time. */
 export const PAGE_SIZE = 25;
@@ -216,7 +217,7 @@ function matching(db: Db, sandboxId: string, params: OrderParams, now: Date): SQ
  * name, variant or SKU, contains it. Case is ignored, and %, _ and \ match themselves.
  */
 function search(db: Db, q: string): SQL | undefined {
-  const pattern = `%${q.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+  const pattern = containsPattern(q);
   const number = /^#?\d+$/.test(q) ? Number(q.replace("#", "")) : null;
   const inItems = db
     .select({ one: sql`1` })

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { csvFilename, ordersCsv, toCsv } from "@/features/dashboard/csv/write";
+import { csvFilename, inventoryCsv, ordersCsv, toCsv } from "@/features/dashboard/csv/write";
 
 describe("CSV files", () => {
   it("quotes cells the way spreadsheets expect", () => {
@@ -40,4 +40,22 @@ describe("CSV files", () => {
         '10404,2026-12-08 22:10,Willa Quintero,"Portland, OR",5,41.50,To pack,2026-12-10\r\n',
     );
   });
+
+  it("writes inventory in the import's columns, so a file can go back in", () => {
+    const csv = inventoryCsv([
+      {
+        sku: "PEN-GEL-BLACK",
+        name: "Gel Pen 0.5",
+        variant: "Black",
+        category: "Pens",
+        colour: "#23262B",
+        priceCents: 450,
+        stock: 12,
+        reorderPoint: 10,
+      },
+    ]);
+    expect(csv.split("\r\n")[0]).toBe("\uFEFFsku,name,variant,category,colour,price,stock,reorder_point");
+    expect(csv.split("\r\n")[1]).toBe("PEN-GEL-BLACK,Gel Pen 0.5,Black,Pens,#23262B,4.50,12,10");
+  });
 });
+

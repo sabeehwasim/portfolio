@@ -28,6 +28,14 @@ export function sellsOutSoon(days: number | null): boolean {
   return days !== null && days <= 3;
 }
 
+type Cover = { id: number; stock: number; daysOfCover: number | null };
+
+/** Sold out first, then the fewest days of stock left, then products with no recent sales to judge a pace by. */
+export function soonestToSellOut(a: Cover, b: Cover): number {
+  const group = (row: Cover) => (row.stock <= 0 ? 0 : row.daysOfCover === null ? 2 : 1);
+  return group(a) - group(b) || (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0) || a.id - b.id;
+}
+
 /** Restock's default: enough to reach twice the reorder point, and at least 1 unit. */
 export function restockDefault({ stock, reorderPoint }: StockLevel): number {
   return Math.max(1, 2 * reorderPoint - stock);
