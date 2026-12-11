@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
+import type { Db } from "@/db/client";
 import { rateLimits } from "@/db/schema";
 import { type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
 import { createTestDb } from "../helpers/test-db";
@@ -23,9 +24,14 @@ describe("isAuthorizedCron", () => {
   });
 });
 
-describe("runNightlyJobs", () => {
-  it("runs every job and reports a failing one without stopping", async () => {
-    const db = await createTestDb();
+describe("with a database", () => {
+  let db: Db;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  it("runNightlyJobs runs every job and reports a failing one without stopping", async () => {
     const job = (name: string, run: NightlyJob["run"]): NightlyJob => ({ name, run });
     const results = await runNightlyJobs(
       db,
@@ -44,11 +50,8 @@ describe("runNightlyJobs", () => {
       { name: "third", removed: 0 },
     ]);
   });
-});
 
-describe("purgeOldRateLimits", () => {
-  it("removes rate-limit rows older than a day and keeps newer ones", async () => {
-    const db = await createTestDb();
+  it("purgeOldRateLimits removes rate-limit rows older than a day and keeps newer ones", async () => {
     await db.insert(rateLimits).values([
       { key: "a:old", windowStart: new Date(NOW.getTime() - 25 * HOUR), count: 1 },
       { key: "b:old", windowStart: new Date(NOW.getTime() - 25 * HOUR), count: 3 },

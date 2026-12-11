@@ -11,5 +11,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     include: ["tests/unit/**/*.test.{ts,tsx}"],
+    // The first createTestDb() in a file starts PGlite, which can take several seconds.
+    hookTimeout: 30_000,
   },
 });
