@@ -16,6 +16,19 @@ export const localServer = {
   env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret", CRON_SECRET: "e2e-cron-secret" },
 };
 
+/** The Python service, on the port the site's /api/py rewrite points at (next.config.ts). */
+export const pythonServer = {
+  command: "uv run --extra dev uvicorn app.main:app --host 127.0.0.1 --port 8100",
+  cwd: "../backend",
+  url: "http://127.0.0.1:8100/api/py/health",
+  reuseExistingServer: !process.env.CI,
+  timeout: 120_000,
+  env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret" },
+};
+
+/** Both halves of the site, as the e2e and capture runs start them when BASE_URL is unset. */
+export const localServers = [localServer, pythonServer];
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -28,5 +41,5 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: baseURL ? undefined : localServer,
+  webServer: baseURL ? undefined : localServers,
 });

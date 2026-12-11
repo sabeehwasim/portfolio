@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { LOCAL_URL, localServer } from "./playwright.config";
+import { LOCAL_URL, localServers } from "./playwright.config";
 
 /**
  * Captures the dashboard's screenshots and demo video into public/media/dashboard: `npm run capture:dashboard`
@@ -18,5 +18,5 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 1,
   },
-  webServer: localServer,
+  webServer: localServers,
 });

@@ -8,3 +8,11 @@ test("the nightly job runs against the in-memory database", async ({ request }) 
   expect(res.status()).toBe(200);
   expect((await res.json()).ok).toBe(true);
 });
+
+// /api/py/* belongs to the Python service: on Vercel through vercel.json, locally through next.config.ts's
+// rewrite to the uvicorn server that playwright.config.ts starts beside the site.
+test("the Python service answers through the site", async ({ request }) => {
+  const res = await request.get("/api/py/health");
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toEqual({ status: "ok" });
+});
