@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "capture:dashboard": "playwright test --config playwright.capture.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "samples:invoices": "playwright test --config playwright.samples.config.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
