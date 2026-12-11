@@ -252,6 +252,24 @@ test("the demo bar's links show a focus outline that stands out on the dark bar"
   }
 });
 
+test("starting a new copy from the expired notice clears the notice", async ({ page }) => {
+  test.skip(!!process.env.BASE_URL, "uses two of the ten starts an hour, and works the same on any server");
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+
+  // The copy's cookie goes mid-visit, so the next change finds no copy.
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: "Mark packed" }).first().click();
+  const notice = page.getByRole("alert").filter({ hasText: EXPIRED_TITLE });
+  await expect(notice).toBeVisible();
+
+  await notice.getByRole("button", { name: "Start a new copy" }).click();
+  await expect.poll(() => demoCookie(page)).not.toBeUndefined();
+  await expect(today(page)).toBeVisible();
+  await expect(notice).toBeHidden();
+});
+
 test("an expired copy offers a new one", async ({ page }) => {
   test.skip(!!process.env.BASE_URL, "needs the local test secret");
   const id = randomUUID();
