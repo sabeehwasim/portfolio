@@ -11,6 +11,13 @@ async function demoCookie(page: Page): Promise<string | undefined> {
 }
 
 test("main flow", async ({ page }) => {
+  // Nothing from the start to the reset may log an error in the browser.
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+
   await page.goto("/dashboard/demo");
   await expect(page.getByText(SITE.demoNote)).toBeVisible();
   await expect(page.getByRole("link", { name: "Hire me on Upwork" })).toHaveCount(0);
@@ -118,36 +125,66 @@ test("main flow", async ({ page }) => {
   });
   expect(tableHeight).toBe(0);
 
-  // Later tasks add their steps here, before the reset.
-
+  // Reset: a fresh copy, with the sample data as it was at the start.
   await tabs.getByRole("link", { name: "Today" }).click();
   await expect(today(page)).toBeVisible();
   const before = await demoCookie(page);
   await page.getByRole("button", { name: "Reset demo data" }).click();
   await expect.poll(() => demoCookie(page)).not.toBe(before);
   await expect(today(page)).toBeVisible();
+  await expect(page.getByTestId("to-pack-count")).toHaveText(String(toPack));
+  expect(errors).toEqual([]);
+});
+
+test("two visitors don't see each other's changes", async ({ page, newVisitor }) => {
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+  const toPack = Number(await page.getByTestId("to-pack-count").textContent());
+  await page.getByRole("button", { name: "Mark packed" }).first().click();
+  await expect(page.getByTestId("to-pack-count")).toHaveText(String(toPack - 1));
+
+  // A second visitor gets a copy of their own, as it was before the first one's change.
+  const other = await (await newVisitor()).newPage();
+  await other.goto("/dashboard/demo");
+  await other.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(other)).toBeVisible();
+  await expect(other.getByTestId("to-pack-count")).toHaveText(String(toPack));
+
+  // Starting it changed nothing for the first visitor.
+  await page.reload();
+  await expect(today(page)).toBeVisible();
+  await expect(page.getByTestId("to-pack-count")).toHaveText(String(toPack - 1));
 });
 
 test("demo pages fit a 360px phone", async ({ page }) => {
+  const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/dashboard/demo");
   await page.getByRole("button", { name: "Open the demo" }).click();
   await expect(today(page)).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // Inventory's table is wider than a phone: it scrolls inside its panel, never the page.
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
+  // Orders' table is wider than a phone: it scrolls inside its panel, never the page.
+  await page.goto("/dashboard/demo/orders");
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
+  // An order's page stacks to fit.
+  await page.locator("tbody tr").first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Order #\d+$/ })).toBeVisible();
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
+  // Inventory's table scrolls inside its panel too.
   await page.goto("/dashboard/demo/inventory");
   await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // So are the import preview's tables.
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
+  // So do the import preview's tables.
   await page.goto("/dashboard/demo/inventory/import");
   await page.getByRole("button", { name: "Try a sample file" }).click();
   await expect(page.getByRole("table", { name: "New products" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
   // Reports' 30 bars shrink to fit.
   await page.goto("/dashboard/demo/reports?period=30");
   await expect(page.getByRole("img", { name: "Revenue per day, last 30 days" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // Later tasks add Orders and an order's page here.
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
 });
 
 test("demo pages fit a tablet either way up", async ({ page }) => {
