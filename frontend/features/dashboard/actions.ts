@@ -7,9 +7,20 @@ import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
 import { STATUS_LABELS } from "./copy";
+import { type ImportPreview, parseImportCsv, previewImport } from "./csv/import";
+import { FILE_REASONS, IMPORT_MAX_BYTES } from "./csv/limits";
+import { SAMPLE_FILENAME, SAMPLE_IMPORT_CSV } from "./csv/sample";
 import { bulkStatusInput, productNumberInput, restockInput, statusInput } from "./inputs";
 import { visitorKey } from "./limits";
-import { restockProduct, setOrderStatus, setOrdersStatus, updateProductNumber } from "./mutations";
+import {
+  applyImport,
+  isUniqueViolation,
+  restockProduct,
+  setOrderStatus,
+  setOrdersStatus,
+  updateProductNumber,
+} from "./mutations";
+import { productsForImport } from "./queries/inventory";
 import { DEMO_COOKIE, demoCookieOptions, sessionSecret, signSandboxId, verifySandboxCookie } from "./session";
 
 /** What the start, expired and reset forms show: nothing yet, or the busy message. */
@@ -103,6 +114,77 @@ export async function updateProductAction(_previous: ActionResult | null, form: 
     const what = field === "stock" ? "Stock" : "Reorder point";
     return { status: "ok", message: `${what} for ${product.name}, ${product.variant} set to ${value}` };
   });
+}
+
+/** Where the import page stands: choosing a file, looking at a preview, done, or refused. */
+export type ImportState =
+  | { status: "idle" }
+  | { status: "preview"; csv: string; fileName: string; preview: ImportPreview }
+  | { status: "applied"; message: string }
+  | { status: "error"; message: string }
+  | { status: "busy" }
+  | { status: "expired" };
+
+/**
+ * Reads an uploaded file, or the sample (`sample=1`), and previews what importing it would change. Nothing changes
+ * yet. The size is checked before the file is read, and each preview counts against the hourly import limit.
+ */
+export async function previewImportAction(_previous: ImportState, form: FormData): Promise<ImportState> {
+  let csv: string;
+  let fileName: string;
+  if (form.get("sample") === "1") {
+    csv = SAMPLE_IMPORT_CSV;
+    fileName = SAMPLE_FILENAME;
+  } else {
+    const file = form.get("file");
+    // A form sent with no file chosen still carries an empty, nameless one.
+    if (!(file instanceof File) || (file.name === "" && file.size === 0)) {
+      return { status: "error", message: FILE_REASONS.noFile };
+    }
+    if (file.size > IMPORT_MAX_BYTES) return { status: "error", message: FILE_REASONS.tooLarge };
+    csv = await file.text();
+    fileName = file.name;
+  }
+  const db = getDb();
+  const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());
+  return runInCopy(db, { sandboxId, now: new Date(), limit: "import" }, async (id): Promise<ImportState> => {
+    const parsed = parseImportCsv(csv);
+    if (!parsed.ok) return { status: "error", message: parsed.reason };
+    const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
+    return { status: "preview", csv, fileName, preview };
+  });
+}
+
+/**
+ * Applies a previewed file's valid rows. The file comes back from the page, so it is checked, read and previewed
+ * again against the copy as it is now; applying counts against the hourly change limit.
+ */
+export async function applyImportAction(_previous: ImportState, form: FormData): Promise<ImportState> {
+  const csv = form.get("csv");
+  if (typeof csv !== "string" || csv === "") return { status: "error", message: FILE_REASONS.noFile };
+  if (new TextEncoder().encode(csv).byteLength > IMPORT_MAX_BYTES) {
+    return { status: "error", message: FILE_REASONS.tooLarge };
+  }
+  const db = getDb();
+  const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());
+  const result = await runInCopy(db, { sandboxId, now: new Date(), limit: "change" }, async (id): Promise<ImportState> => {
+    const parsed = parseImportCsv(csv);
+    if (!parsed.ok) return { status: "error", message: parsed.reason };
+    const preview = previewImport(parsed.rows, parsed.errors, await productsForImport(db, id));
+    try {
+      const applied = await applyImport(db, id, preview);
+      return { status: "applied", message: `Applied ${applied} ${applied === 1 ? "change" : "changes"}` };
+    } catch (error) {
+      // Another tab added one of these products first. The statement changed nothing.
+      if (!isUniqueViolation(error)) throw error;
+      return {
+        status: "error",
+        message: "Nothing was applied, because these products changed in the meantime. Preview the file again.",
+      };
+    }
+  });
+  if (result.status === "applied") refresh();
+  return result;
 }
 
 /** Runs a change in the visitor's copy under the hourly change limit, and redraws the page after it. */

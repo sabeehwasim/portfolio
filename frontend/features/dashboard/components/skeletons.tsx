@@ -90,6 +90,23 @@ export function OrderDetailSkeleton() {
   );
 }
 
+/** The import page in outline: the back link and heading, then the file panel beside the column guide. */
+export function ImportSkeleton() {
+  return (
+    <div>
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden="true">
+        <Bar className="mb-3 h-4 w-32" />
+        <Bar className="mb-[18px] h-[34px] w-48" />
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className={`${panel} h-[178px]`} />
+          <div className={`${panel} h-[252px]`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The inventory page in outline: heading, filters, and a row at the table's row height for each product. */
 export function InventorySkeleton() {
   return (

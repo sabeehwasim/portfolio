@@ -6,7 +6,7 @@ import { restockAction } from "../actions";
 import type { ActionResult } from "../copies";
 import { restockDefault } from "../metrics";
 import { useReport } from "./Feedback";
-import { outlineButton } from "./styles";
+import { inkButton, outlineButton } from "./styles";
 
 type Product = { id: number; name: string; variant: string; stock: number; reorderPoint: number };
 
@@ -97,7 +97,7 @@ function RestockForm({ product, titleId, onClose }: { product: Product; titleId:
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-dw-ink px-4 py-2 font-semibold text-white enabled:hover:bg-dw-ink/85 disabled:cursor-progress disabled:opacity-60"
+          className={inkButton}
         >
           {pending ? "Restocking…" : "Restock"}
         </button>

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatMoney, type ShipByTone, shipByLabel } from "../copy";
 import type { OrderDetail } from "../queries/orders";
 import { formatPlaced, formatShortDay } from "../time";
+import { BackLink } from "./BackLink";
 import { StatusMenu } from "./StatusMenu";
 import { Swatch } from "./Swatch";
 
@@ -111,24 +111,5 @@ export function OrderMissing({ number }: { number: string }) {
 }
 
 function BackToOrders() {
-  return (
-    <Link
-      href="/dashboard/demo/orders"
-      className="mb-3 inline-flex items-center gap-1 text-[13px] font-bold text-dw-link underline-offset-4 hover:underline"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="size-3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M10 3.5 5.5 8l4.5 4.5" />
-      </svg>
-      Back to orders
-    </Link>
-  );
+  return <BackLink href="/dashboard/demo/orders">Back to orders</BackLink>;
 }

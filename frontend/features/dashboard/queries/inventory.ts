@@ -1,6 +1,7 @@
-import { and, eq, ilike, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, lte, or, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { products } from "@/db/schema";
+import type { ProductSnapshot } from "../csv/import";
 import { daysOfCover, SALES_WINDOW_MS, soonestToSellOut, stockState } from "../metrics";
 import type { InventoryParams, InventorySort } from "../params";
 import { containsPattern } from "./like";
@@ -87,4 +88,21 @@ function matching(sandboxId: string, params: InventoryParams): SQL | undefined {
     filters.push(or(ilike(products.name, pattern), ilike(products.variant, pattern), ilike(products.sku, pattern)));
   }
   return and(...filters);
+}
+
+/** Every product in one copy, as an import compares against it. */
+export async function productsForImport(db: Db, sandboxId: string): Promise<ProductSnapshot[]> {
+  return db
+    .select({
+      id: products.id,
+      sku: products.sku,
+      name: products.name,
+      variant: products.variant,
+      stock: products.stock,
+      reorderPoint: products.reorderPoint,
+      priceCents: products.priceCents,
+    })
+    .from(products)
+    .where(eq(products.sandboxId, sandboxId))
+    .orderBy(asc(products.id));
 }

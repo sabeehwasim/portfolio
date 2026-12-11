@@ -88,6 +88,19 @@ test("main flow", async ({ page }) => {
   await page.getByRole("link", { name: "Export CSV" }).click();
   expect((await inventoryDownload).suggestedFilename()).toMatch(/^dotwell-inventory-\d{4}-\d{2}-\d{2}\.csv$/);
 
+  // Import: preview the sample file, apply it, and find a product it added.
+  await page.getByRole("link", { name: "Import CSV" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import CSV" })).toBeVisible();
+  await page.getByRole("button", { name: "Try a sample file" }).click();
+  await expect(page.getByRole("table", { name: "New products" }).getByRole("row")).toHaveCount(3);
+  await expect(page.getByRole("table", { name: "Errors" }).getByRole("row")).toHaveCount(2);
+  await page.getByRole("button", { name: /^Apply \d+ changes$/ }).click();
+  await expect(page.getByRole("status")).toContainText("Applied");
+  await tabs.getByRole("link", { name: "Inventory" }).click();
+  await page.getByRole("searchbox", { name: "Search products" }).fill("STK-ROUND-SAGE");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "STK-ROUND-SAGE" })).toBeVisible();
+
   // Later tasks add their steps here, before the reset.
 
   await tabs.getByRole("link", { name: "Today" }).click();
@@ -108,7 +121,12 @@ test("demo pages fit a 360px phone", async ({ page }) => {
   await page.goto("/dashboard/demo/inventory");
   await expect(page.getByRole("heading", { level: 1, name: "Inventory" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // Later tasks add Orders, an order's page, Import and Reports here.
+  // So are the import preview's tables.
+  await page.goto("/dashboard/demo/inventory/import");
+  await page.getByRole("button", { name: "Try a sample file" }).click();
+  await expect(page.getByRole("table", { name: "New products" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // Later tasks add Orders, an order's page and Reports here.
 });
 
 test("a sub-page without a copy goes to the start card", async ({ page }) => {
