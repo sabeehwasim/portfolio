@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { EXPIRED_TEXT, EXPIRED_TITLE } from "../copy";
+import type { ActionResult } from "../copies";
+import { BUSY_MESSAGE, EXPIRED_TEXT, EXPIRED_TITLE } from "../copy";
 import { OpenDemoForm } from "./OpenDemoForm";
 
 type Feedback = {
@@ -48,6 +49,18 @@ export function useFeedback(): Feedback {
   const feedback = useContext(FeedbackContext);
   if (!feedback) throw new Error("useFeedback needs a FeedbackProvider above it");
   return feedback;
+}
+
+/** Shows what a change did: its own message, the busy message, or the expired notice. */
+export function useReport(): (result: ActionResult) => void {
+  const { announce, expire } = useFeedback();
+  return useCallback(
+    (result: ActionResult) => {
+      if (result.status === "expired") expire();
+      else announce(result.status === "busy" ? BUSY_MESSAGE : result.message);
+    },
+    [announce, expire],
+  );
 }
 
 /**

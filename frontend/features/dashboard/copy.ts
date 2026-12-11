@@ -57,6 +57,18 @@ export function formatMoney(cents: number): string {
   return dollars.format(cents / 100);
 }
 
+const wholeDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+/** Whole dollars for a headline figure, such as "$4,960", rounded half up. */
+export function formatDollars(cents: number): string {
+  return wholeDollars.format(Math.round(cents / 100));
+}
+
 /** "Up 15% on last week", "Down 4% on the previous 7 days" or "Unchanged from last week". */
 export function changeLabel(pct: number | null, versus: string): string {
   if (pct === null) return `Nothing to compare with ${versus}`;

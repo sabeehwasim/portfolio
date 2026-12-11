@@ -2,8 +2,8 @@
 
 import { useActionState } from "react";
 import type { ActionResult } from "../copies";
-import { BUSY_MESSAGE } from "../copy";
-import { useFeedback } from "./Feedback";
+import { useReport } from "./Feedback";
+import { outlineButton } from "./styles";
 
 /**
  * A one-button form for a change to the visitor's copy, such as "Mark packed". `fields` travel as hidden
@@ -24,11 +24,10 @@ export function ActionForm({
   /** For the form, such as its width; the button fills it. */
   className?: string;
 }) {
-  const { announce, expire } = useFeedback();
+  const report = useReport();
   const [, formAction, pending] = useActionState<ActionResult | null, FormData>(async (previous, form) => {
     const result = await action(previous, form);
-    if (result.status === "expired") expire();
-    else announce(result.status === "busy" ? BUSY_MESSAGE : result.message);
+    report(result);
     return result;
   }, null);
 
@@ -37,11 +36,7 @@ export function ActionForm({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-lg border-[1.5px] border-dw-ink px-3 py-1.5 text-xs font-bold whitespace-nowrap enabled:hover:bg-dw-ink enabled:hover:text-white disabled:cursor-progress disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className={`w-full ${outlineButton}`}>
         {pending ? pendingLabel : label}
       </button>
     </form>

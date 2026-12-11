@@ -19,12 +19,30 @@ test("main flow", async ({ page }) => {
   await expect(today(page)).toBeVisible();
   await expect(page.getByText("Your demo copy, resets after 24 hours")).toBeVisible();
 
+  // Today: pack the oldest order, then restock the product closest to selling out.
+  const toPack = Number(await page.getByTestId("to-pack-count").textContent());
+  await page.getByRole("button", { name: "Mark packed" }).first().click();
+  await expect(page.getByRole("status")).toContainText("marked packed");
+  await expect(page.getByTestId("to-pack-count")).toHaveText(String(toPack - 1));
+  await page.getByRole("button", { name: /^Restock / }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Restock", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("restocked to");
+
   // Later tasks add their steps here, before the reset.
 
   const before = await demoCookie(page);
   await page.getByRole("button", { name: "Reset demo data" }).click();
   await expect.poll(() => demoCookie(page)).not.toBe(before);
   await expect(today(page)).toBeVisible();
+});
+
+test("demo pages fit a 360px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // Later tasks add Orders, an order's page, Inventory, Import and Reports here.
 });
 
 test("an expired copy offers a new one", async ({ page }) => {

@@ -30,6 +30,17 @@
   --font-dw: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* The highlighter stroke behind Today's big counts. */
+@utility dw-highlight {
+  background-image: linear-gradient(
+    176deg,
+    transparent 52%,
+    var(--color-dw-mark) 52%,
+    var(--color-dw-mark) 90%,
+    transparent 90%
+  );
+}
+
 html {
   scroll-behavior: smooth;
 }

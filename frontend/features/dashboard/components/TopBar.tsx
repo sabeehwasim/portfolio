@@ -1,16 +1,26 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { getDemoContext } from "../demo-session";
 import { Tabs } from "./Tabs";
+import { ToPackBadge } from "./ToPackBadge";
 import { TopSearch } from "./TopSearch";
 
-/** The Dotwell bar under the demo bar. Until the visitor has a live copy there is nothing to open: logo only. */
+/**
+ * The Dotwell bar under the demo bar. Until the visitor has a live copy there is nothing to open: logo only.
+ * The Orders badge needs its own query, so it fills in after the bar rather than holding it back.
+ */
 export async function TopBar() {
   const { session } = await getDemoContext();
   if (session.state !== "live") return <TopBarFrame />;
   return (
     <TopBarFrame>
-      <Tabs />
+      <Tabs
+        ordersBadge={
+          <Suspense fallback={null}>
+            <ToPackBadge />
+          </Suspense>
+        }
+      />
       <TopSearch />
       <ImportLink />
     </TopBarFrame>

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { type OpenState, resetDemoAction } from "../actions";
 import { BUSY_MESSAGE } from "../copy";
 import { useFeedback } from "./Feedback";
+import { outlineButton } from "./styles";
 
 const IDLE: OpenState = { status: "idle" };
 
@@ -17,11 +18,7 @@ export function ResetButton() {
   }, IDLE);
   return (
     <form action={formAction}>
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-lg border-[1.5px] border-dw-ink px-3 py-1.5 text-xs font-bold whitespace-nowrap enabled:hover:bg-dw-ink enabled:hover:text-white disabled:cursor-progress disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className={outlineButton}>
         {pending ? "Resetting…" : "Reset demo data"}
       </button>
     </form>

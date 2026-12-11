@@ -24,16 +24,19 @@ export function TodaySkeleton() {
           <Bar className="h-[34px] w-28" />
           <Bar className="h-4 w-40" />
         </div>
-        <div className="grid gap-4 md:grid-cols-[1fr_1fr_1.15fr]">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.15fr]">
           {[0, 1, 2].map((card) => (
-            <div key={card} className={`${panel} h-[178px] px-5 pt-[18px]`}>
+            <div
+              key={card}
+              className={`${panel} h-[178px] px-5 pt-[18px] ${card === 2 ? "md:col-span-2 lg:col-span-1" : ""}`}
+            >
               <Bar className="h-14 w-20" />
               <Bar className="mt-3 h-4 w-36" />
               <Bar className="mt-2 h-3 w-48" />
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <div className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_1fr]">
           {[0, 1].map((list) => (
             <div key={list} className={`${panel} h-96`} />
           ))}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   changeLabel,
   coverLabel,
+  formatDollars,
   formatMoney,
   lowSummary,
   packSummary,
@@ -44,6 +45,12 @@ describe("labels", () => {
 
   it("writes US dollars from cents", () => {
     expect(formatMoney(123450)).toBe("$1,234.50");
+  });
+
+  it("rounds to whole dollars for headline figures", () => {
+    expect(formatDollars(496_049)).toBe("$4,960");
+    expect(formatDollars(496_050)).toBe("$4,961");
+    expect(formatDollars(0)).toBe("$0");
   });
 
   it("describes a change in plain words, including no change and nothing to compare", () => {

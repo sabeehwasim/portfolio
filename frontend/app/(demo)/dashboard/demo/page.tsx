@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import { ExpiredCard } from "@/features/dashboard/components/ExpiredCard";
 import { TodaySkeleton } from "@/features/dashboard/components/skeletons";
 import { StartCard } from "@/features/dashboard/components/StartCard";
-import { TodayHeader } from "@/features/dashboard/components/TodayHeader";
+import { TodayView } from "@/features/dashboard/components/TodayView";
 import { getDemoContext } from "@/features/dashboard/demo-session";
-import { storeDate } from "@/features/dashboard/time";
+import { getToday } from "@/features/dashboard/queries/today";
 
 export default function DemoHomePage() {
   return (
@@ -16,8 +16,8 @@ export default function DemoHomePage() {
 
 /** The front door: the start card, the expired card, or Today in the visitor's copy. */
 async function DemoHome() {
-  const { session, now } = await getDemoContext();
-  if (session.state === "none") return <StartCard />;
+  const { session, db, now } = await getDemoContext();
   if (session.state === "expired") return <ExpiredCard />;
-  return <TodayHeader today={storeDate(now)} />;
+  if (session.state === "none" || !db) return <StartCard />;
+  return <TodayView data={await getToday(db, session.sandboxId, now)} now={now} />;
 }
