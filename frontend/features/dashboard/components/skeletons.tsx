@@ -1,0 +1,44 @@
+import { TopBarFrame } from "./TopBar";
+
+/** The top bar while the visitor's copy is looked up: the logo alone, as a first visit shows it. */
+export function TopBarSkeleton() {
+  return <TopBarFrame />;
+}
+
+function Bar({ className }: { className: string }) {
+  return <div className={`rounded-md bg-dw-line/70 ${className}`} />;
+}
+
+const panel = "rounded-[14px] border border-dw-line bg-dw-surface";
+
+/**
+ * Today's layout in outline while the data loads (the free database sleeps when idle and takes a moment to
+ * wake), so nothing jumps when it arrives.
+ */
+export function TodaySkeleton() {
+  return (
+    <div>
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden="true">
+        <div className="mb-[18px] flex items-end gap-3.5">
+          <Bar className="h-[34px] w-28" />
+          <Bar className="h-4 w-40" />
+        </div>
+        <div className="grid gap-4 md:grid-cols-[1fr_1fr_1.15fr]">
+          {[0, 1, 2].map((card) => (
+            <div key={card} className={`${panel} h-[178px] px-5 pt-[18px]`}>
+              <Bar className="h-14 w-20" />
+              <Bar className="mt-3 h-4 w-36" />
+              <Bar className="mt-2 h-3 w-48" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+          {[0, 1].map((list) => (
+            <div key={list} className={`${panel} h-96`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

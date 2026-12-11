@@ -11,6 +11,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 
 export const BUSY_MESSAGE = "The demo is busy right now. Please try again in a few minutes.";
 export const EXPIRED_TITLE = "Your demo copy has expired";
+export const EXPIRED_TEXT = "Copies last 24 hours. A new one starts with fresh sample data.";
 export const START_TEXT =
   "Dotwell is a demo store with sample data. You get your own copy to change as you like. It resets after 24 hours.";
 
