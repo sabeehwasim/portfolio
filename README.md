@@ -25,4 +25,7 @@ cd backend && uv sync --extra dev && uv run pytest
 npx vercel dev -L
 ```
 
+On Windows, `vercel dev` needs Developer Mode turned on (Settings → System → For developers),
+because the Vercel CLI creates symlinks.
+
 Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` in `frontend/`.
