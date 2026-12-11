@@ -3,11 +3,19 @@ name = "portfolio-backend"
 version = "0.1.0"
 description = "Python endpoints for the portfolio's demo projects."
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi"]
+dependencies = [
+    "fastapi",
+    "pdfplumber>=0.11.11,<0.12",
+    "xlsxwriter>=3.3.5,<4",
+    "python-multipart>=0.0.34",
+    "psycopg[binary]>=3.3.10,<4",
+    "tzdata",
+]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx2"]
+dev = ["pytest", "httpx2", "uvicorn>=0.56", "openpyxl>=3.1.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = ["--import-mode=importlib"]
