@@ -77,13 +77,13 @@ def test_a_file_that_never_finishes_reading_is_cut_off(monkeypatch):
     assert time.monotonic() - started < 2.5
 
 
-def pdf_with_content(compressed: bytes) -> bytes:
-    """A one-page PDF whose content stream is the given Flate data."""
+def pdf_with_content(compressed: bytes, filters: bytes = b"/FlateDecode", params: bytes = b"") -> bytes:
+    """A one-page PDF whose content stream is the given encoded data."""
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << >> >>",
-        b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(compressed) + compressed + b"\nendstream",
+        b"<< /Length %d /Filter %s%s >>\nstream\n" % (len(compressed), filters, params) + compressed + b"\nendstream",
     ]
     out = bytearray(b"%PDF-1.7\n")
     offsets = []
@@ -151,3 +151,28 @@ def test_stuck_readers_cannot_pile_up(monkeypatch):
     for thread in threading.enumerate():
         if thread.name == "invoice-pdf-reader":
             thread.join(4)
+
+
+@pytest.mark.parametrize("filters, data", [
+    (b"/RunLengthDecode", bytes([129, 0x20]) * 100_000 + bytes([128])),  # 12.8 MB from 200 KB
+    (b"/ASCIIHexDecode", b"20" * 2_000_000 + b">"),
+])
+def test_every_filter_counts_against_the_inflate_limit(monkeypatch, filters, data):
+    from app.invoices import pdf_text
+
+    monkeypatch.setattr(pdf_text, "MAX_INFLATED_BYTES", 1_000_000)
+    with pytest.raises(Unreadable) as refused:
+        read_pdf(pdf_with_content(data, filters))
+    assert refused.value.code == "damaged"
+
+
+def test_fax_streams_that_could_inflate_past_the_limit_are_refused_before_decoding():
+    import time
+
+    # In group 4 fax coding an all-white row is one bit, so 1,000 bytes are 8,000 rows of 100,000 pixels.
+    params = b" /DecodeParms << /K -1 /Columns 100000 >>"
+    started = time.monotonic()
+    with pytest.raises(Unreadable) as refused:
+        read_pdf(pdf_with_content(b"\xff" * 1000, b"/CCITTFaxDecode", params))
+    assert refused.value.code == "damaged"
+    assert time.monotonic() - started < 1.5

@@ -29,7 +29,8 @@ REFUSALS: dict[str, str] = {
 LINE_TOLERANCE = 3.0
 _WHITESPACE = re.compile(r"\s+")
 
-# A 4 MB upload can hold streams that inflate to gigabytes. Each file may inflate this much in total.
+# A 4 MB upload can hold streams that inflate to gigabytes. Each file may decode this much in total, across
+# every filter pdfminer applies (Flate, LZW, RunLength, ASCII85, hex and fax).
 MAX_INFLATED_BYTES = 64 * 1024 * 1024
 # Reading threads alive at once. One stuck in a long C call keeps its slot until the call returns, so stuck
 # readers can't pile up: later files wait for a slot, then count as too slow.
@@ -111,8 +112,57 @@ def _bounded_lzwdecode(data: bytes) -> bytes:
     return bytes(out)
 
 
+def _bounded_rldecode(data: bytes) -> bytes:
+    """RunLengthDecode (up to 128 times larger), charged run by run and in linear time."""
+    out = bytearray()
+    i = 0
+    while i < len(data):
+        length = data[i]
+        if length == 128:
+            break
+        if length < 128:
+            chunk = data[i + 1:i + 2 + length]
+            i += 2 + length
+        else:
+            chunk = data[i + 1:i + 2] * (257 - length)
+            i += 2
+        _spend(len(chunk))
+        out += chunk
+    return bytes(out)
+
+
+def _charged(decode: Callable[..., bytes]) -> Callable[..., bytes]:
+    """A decoder that can only shrink its input, charged for what it returns."""
+    def bounded(*args: object) -> bytes:
+        out = decode(*args)
+        _spend(len(out))
+        return out
+    return bounded
+
+
+def _bounded_ccittfaxdecode(data: bytes, params: dict[str, object]) -> bytes:
+    """Fax decoding, refused up front when the stream could inflate past the budget.
+
+    pdfminer decodes rows until the data runs out, and an all-white row can take a single bit.
+    """
+    left = _remaining()
+    if left is not None:
+        columns = params.get("Columns", 1728)
+        columns = columns if isinstance(columns, int) and columns > 0 else 1728
+        if len(data) * 8 * ((columns + 7) // 8) > left:
+            raise TooLarge()
+    out = _ccittfaxdecode(data, params)
+    _spend(len(out))
+    return out
+
+
+_ccittfaxdecode = pdftypes.ccittfaxdecode
 pdftypes.zlib = _BoundedZlib()  # type: ignore[assignment]
 pdftypes.lzwdecode = _bounded_lzwdecode
+pdftypes.rldecode = _bounded_rldecode
+pdftypes.ascii85decode = _charged(pdftypes.ascii85decode)
+pdftypes.asciihexdecode = _charged(pdftypes.asciihexdecode)
+pdftypes.ccittfaxdecode = _bounded_ccittfaxdecode  # type: ignore[assignment]
 
 
 class _Deadline(BaseException):
