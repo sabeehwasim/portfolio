@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROJECTS, codeUrl, findProject, projectsInGroup, visibleProjects } from "@/lib/projects";
 import { SITE } from "@/lib/site";
@@ -63,15 +65,35 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("keeps every project hidden until its milestone ships", () => {
-    for (const p of PROJECTS) expect(p.status).toBe("hidden");
+  it("makes the dashboard live with its write-up and keeps the rest hidden until their milestones ship", () => {
+    expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual(["dashboard"]);
+    const dashboard = PROJECTS.find((p) => p.slug === "dashboard")!;
+    expect(dashboard.screenshot).toBe("/media/dashboard/today.png");
+    expect(existsSync(join("public", dashboard.screenshot!))).toBe(true);
+    expect(dashboard.overview?.problem).toBe(
+      "A small online shop keeps orders in one spreadsheet, stock in another and sales in a third. Nobody can see at a glance what needs packing or what's about to sell out.",
+    );
+    expect(dashboard.overview?.built).toBe(
+      "A dashboard that opens on the day's work: orders to pack, products running low and sales this week. Orders and stock live in one database, with search, filters, bulk updates and spreadsheet import and export.",
+    );
+    expect(dashboard.overview?.features).toHaveLength(6);
+    expect(dashboard.overview?.tech).toEqual([
+      "Next.js",
+      "React",
+      "TypeScript",
+      "PostgreSQL",
+      "Drizzle ORM",
+      "Tailwind CSS",
+      "Vitest",
+      "Playwright",
+    ]);
   });
 });
 
 describe("codeUrl", () => {
   it("points at the project's folder in the public repo", () => {
     const dashboard = PROJECTS.find((p) => p.slug === "dashboard")!;
-    expect(codeUrl(dashboard)).toBe("https://github.com/sabeehwasim/portfolio/tree/main/frontend/app/dashboard");
+    expect(codeUrl(dashboard)).toBe("https://github.com/sabeehwasim/portfolio/tree/main/frontend/features/dashboard");
     expect(SITE.repoUrl).toBe("https://github.com/sabeehwasim/portfolio");
   });
 });

@@ -160,8 +160,12 @@ test("two visitors don't see each other's changes", async ({ page, newVisitor })
 test("demo pages fit a 360px phone", async ({ page }) => {
   const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth);
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/dashboard/demo");
-  await page.getByRole("button", { name: "Open the demo" }).click();
+  // The overview page fits too, and its button makes the copy and lands on Today.
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1, name: "Orders & inventory dashboard" })).toBeVisible();
+  expect(await pageWidth()).toBeLessThanOrEqual(360);
+  await page.getByRole("button", { name: "Try it live" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/demo$/);
   await expect(today(page)).toBeVisible();
   expect(await pageWidth()).toBeLessThanOrEqual(360);
   // Orders' table is wider than a phone: it scrolls inside its panel, never the page.

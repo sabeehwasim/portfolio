@@ -20,8 +20,11 @@ export type Project = {
   screenshot?: string;
   /** Folder in the repository that holds the project's code. */
   codePath: string;
-  /** Write-up for the overview page, added in the project's milestone. */
-  overview?: { problem: string; built: string; features: string[] };
+  /**
+   * Write-up for the overview page, added in the project's milestone. `tech` is the full list the page shows
+   * under "Tech used"; without it the page shows the short `tech` list from the home page's card.
+   */
+  overview?: { problem: string; built: string; features: string[]; tech?: string[] };
 };
 
 export const PROJECTS: Project[] = [
@@ -29,13 +32,29 @@ export const PROJECTS: Project[] = [
     slug: "dashboard",
     title: "Orders & inventory dashboard",
     group: "main",
-    status: "hidden",
+    status: "live",
     summary: "One screen for sales, orders and stock.",
     tech: ["Next.js", "PostgreSQL", "Charts"],
     actionLabel: "Open the dashboard",
     demoHref: "/dashboard/demo",
     problem: "Our orders and stock live in five different spreadsheets.",
-    codePath: "frontend/app/dashboard",
+    screenshot: "/media/dashboard/today.png",
+    codePath: "frontend/features/dashboard",
+    overview: {
+      problem:
+        "A small online shop keeps orders in one spreadsheet, stock in another and sales in a third. Nobody can see at a glance what needs packing or what's about to sell out.",
+      built:
+        "A dashboard that opens on the day's work: orders to pack, products running low and sales this week. Orders and stock live in one database, with search, filters, bulk updates and spreadsheet import and export.",
+      features: [
+        "A Today view that puts overdue orders and products about to sell out first",
+        "Orders you can search, filter and update one at a time or in bulk",
+        "Low-stock warnings with days of stock left, and quick restocking",
+        "Spreadsheet import that previews every change before it's applied, plus CSV export",
+        "Reports comparing revenue, orders and average order value with the previous period",
+        "A private copy of the data for each visitor, reset after 24 hours",
+      ],
+      tech: ["Next.js", "React", "TypeScript", "PostgreSQL", "Drizzle ORM", "Tailwind CSS", "Vitest", "Playwright"],
+    },
   },
   {
     slug: "invoices",

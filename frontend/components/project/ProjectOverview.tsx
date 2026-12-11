@@ -15,7 +15,17 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The `/<slug>` page: what the project is, why it exists, and a way into the demo. */
-export function ProjectOverview({ project }: { project: Project }) {
+export function ProjectOverview({
+  project,
+  action,
+  video,
+}: {
+  project: Project;
+  /** Replaces the link to the demo, for a project that has to set something up first, such as a visitor's copy. */
+  action?: ReactNode;
+  /** A silent recording of the demo, shown after the screenshot. Its poster defaults to the screenshot. */
+  video?: { src: string; type: string; poster?: string };
+}) {
   const { overview } = project;
 
   return (
@@ -29,9 +39,11 @@ export function ProjectOverview({ project }: { project: Project }) {
           <p className="mt-2 text-lg text-ink/85">{project.summary}</p>
           <p className="mt-1 text-sm text-muted">{SITE.demoNote}</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link href={project.demoHref} className="rounded-md bg-action px-4 py-2.5 text-sm font-bold text-white">
-              {project.actionLabel}
-            </Link>
+            {action ?? (
+              <Link href={project.demoHref} className="rounded-md bg-action px-4 py-2.5 text-sm font-bold text-white">
+                {project.actionLabel}
+              </Link>
+            )}
             <a
               href={codeUrl(project)}
               target="_blank"
@@ -58,8 +70,24 @@ export function ProjectOverview({ project }: { project: Project }) {
               height={800}
               sizes="(min-width: 1024px) 896px, 100vw"
               className="block h-auto w-full"
-              priority
+              preload
             />
+          </div>
+        )}
+
+        {video && (
+          <div className="mt-6 max-w-4xl overflow-hidden rounded-lg bg-surface shadow-[0_10px_30px_rgba(24,33,43,0.14)]">
+            <video
+              controls
+              preload="none"
+              poster={video.poster ?? project.screenshot}
+              width={1280}
+              height={800}
+              aria-label={`Video of ${project.title}`}
+              className="block h-auto w-full"
+            >
+              <source src={video.src} type={video.type} />
+            </video>
           </div>
         )}
 
@@ -79,7 +107,7 @@ export function ProjectOverview({ project }: { project: Project }) {
               </ul>
             </Part>
             <Part title="Tech used">
-              <p>{project.tech.join(", ")}</p>
+              <p>{(overview.tech ?? project.tech).join(", ")}</p>
             </Part>
           </div>
         )}

@@ -40,8 +40,34 @@ test("the home page fits a 360px phone without sideways scrolling", async ({ pag
   expect(scrollWidth).toBeLessThanOrEqual(360);
 });
 
+test("the first hero window fits at 360px and 1280px", async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const heroWindow = page.getByRole("link", { name: /Screenshot of Orders & inventory dashboard/ });
+    await expect(heroWindow).toBeVisible();
+    const box = await heroWindow.boundingBox();
+    expect(box, `hero window at ${width}px`).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("the social preview image is served as a PNG", async ({ request }) => {
   const response = await request.get("/opengraph-image");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toMatch(/^image\/png/);
+});
+
+test("the dashboard page has its own share image", async ({ page, request }) => {
+  await page.goto("/dashboard");
+  // Next.js adds a hash to the image's address, so follow the page's own tag. It names the live site, so ask
+  // this server for the same path.
+  const content = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const image = new URL(content ?? "", page.url());
+  expect(image.pathname).toMatch(/^\/dashboard\/opengraph-image/);
+  const response = await request.get(image.pathname + image.search);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\/png/);
 });

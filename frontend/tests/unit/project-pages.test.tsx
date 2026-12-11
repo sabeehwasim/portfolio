@@ -69,6 +69,45 @@ describe("ProjectOverview", () => {
     expect(screen.getByRole("link", { name: "View code" })).toHaveAttribute("href", codeUrl(bare));
   });
 
+  it("uses the given action instead of the demo link", () => {
+    render(<ProjectOverview project={full} action={<button type="button">Try it live</button>} />);
+    expect(screen.getByRole("button", { name: "Try it live" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the demo" })).toBeNull();
+    expect(screen.getByRole("link", { name: "View code" })).toHaveAttribute("href", codeUrl(full));
+  });
+
+  it("shows the video after the screenshot", () => {
+    render(<ProjectOverview project={full} video={{ src: "/media/full/demo.webm", type: "video/webm" }} />);
+    const video = screen.getByLabelText("Video of Full project");
+    expect(video.tagName).toBe("VIDEO");
+    expect(video).toHaveAttribute("controls");
+    expect(video).toHaveAttribute("preload", "none");
+    expect(video).toHaveAttribute("poster", "/media/full/hero.png");
+    const source = video.querySelector("source");
+    expect(source).toHaveAttribute("src", "/media/full/demo.webm");
+    expect(source).toHaveAttribute("type", "video/webm");
+    const screenshot = screen.getByRole("img", { name: "Screenshot of Full project" });
+    expect(screenshot.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("uses the video's own poster when it has one, so the page doesn't show one picture twice", () => {
+    const video = { src: "/media/full/demo.webm", type: "video/webm", poster: "/media/full/reports.png" };
+    render(<ProjectOverview project={full} video={video} />);
+    expect(screen.getByLabelText("Video of Full project")).toHaveAttribute("poster", "/media/full/reports.png");
+  });
+
+  it("has no video unless one is given", () => {
+    render(<ProjectOverview project={full} />);
+    expect(screen.queryByLabelText("Video of Full project")).toBeNull();
+  });
+
+  it("lists the overview's own tech when it has one", () => {
+    const withTech = { ...full, overview: { ...full.overview!, tech: ["Next.js", "React", "Vitest"] } };
+    render(<ProjectOverview project={withTech} />);
+    expect(screen.getByText("Next.js, React, Vitest")).toBeInTheDocument();
+    expect(screen.queryByText("Next.js, PostgreSQL")).toBeNull();
+  });
+
   it("tags hidden projects", () => {
     const { unmount } = render(<ProjectOverview project={{ ...bare, status: "hidden" }} />);
     expect(screen.getByText("Not public yet")).toBeInTheDocument();

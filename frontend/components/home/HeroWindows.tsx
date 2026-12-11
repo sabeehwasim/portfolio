@@ -51,7 +51,7 @@ export function HeroWindows({ projects }: { projects: Project[] }) {
             height={800}
             sizes="(min-width: 1024px) 40vw, 100vw"
             className="block h-auto w-full"
-            priority={i === 0}
+            preload={i === 0}
           />
         </Link>
       ))}
