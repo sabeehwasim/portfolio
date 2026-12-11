@@ -41,14 +41,14 @@ async function startCopy(
 }
 
 /**
- * Runs `change` on the visitor's copy: "expired" when the copy is gone or too old, "busy" when the copy has
- * used up its hourly limit for this kind of action.
+ * Runs `change` on the visitor's copy and returns what it returns: "expired" instead when the copy is gone or
+ * too old, "busy" when the copy has used up its hourly limit for this kind of action.
  */
-export async function runInCopy(
+export async function runInCopy<T>(
   db: Db,
   { sandboxId, now, limit }: { sandboxId: string | null; now: Date; limit: "change" | "import" | "export" },
-  change: (sandboxId: string) => Promise<ActionResult>,
-): Promise<ActionResult> {
+  change: (sandboxId: string) => Promise<T>,
+): Promise<T | { status: "expired" } | { status: "busy" }> {
   if (!sandboxId || !(await findLiveSandbox(db, sandboxId, now))) return { status: "expired" };
   const { allowed } = await checkRateLimit(db, { ...DEMO_LIMITS[limit], clientKey: sandboxId, now });
   if (!allowed) return { status: "busy" };

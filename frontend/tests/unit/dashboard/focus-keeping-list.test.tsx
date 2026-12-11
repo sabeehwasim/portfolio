@@ -56,4 +56,29 @@ describe("a list whose rows leave after an action", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
   });
+
+  it("keeps focus in a table's body the same way", async () => {
+    const Table = ({ ids }: { ids: number[] }) => (
+      <table>
+        <FocusKeepingList as="tbody">
+          {ids.map((id) => (
+            <tr key={id}>
+              <td>
+                <a href={`#${id}`}>{`Order ${id}`}</a>
+              </td>
+              <td>
+                <button type="button">{`Status of ${id}`}</button>
+              </td>
+            </tr>
+          ))}
+        </FocusKeepingList>
+      </table>
+    );
+    const { rerender } = render(<Table ids={[1, 2, 3]} />);
+    expect(screen.getByRole("button", { name: "Status of 2" }).closest("tbody")?.parentElement?.tagName).toBe("TABLE");
+    screen.getByRole("button", { name: "Status of 2" }).focus();
+    rerender(<Table ids={[1, 3]} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Status of 3" })).toHaveFocus());
+  });
 });
+

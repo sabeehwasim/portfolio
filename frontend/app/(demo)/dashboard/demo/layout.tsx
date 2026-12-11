@@ -17,7 +17,10 @@ const bricolage = Bricolage_Grotesque({
 
 const dashboard = PROJECTS.find((project) => project.slug === "dashboard");
 
-export const metadata: Metadata = { title: "Dashboard demo" };
+// A template replaces the root's, so sub-pages carry the site's name too: "Orders | Dashboard demo | Sabeeh Wasim".
+export const metadata: Metadata = {
+  title: { default: "Dashboard demo", template: "%s | Dashboard demo | Sabeeh Wasim" },
+};
 
 /** Every page of the Dotwell demo: the portfolio's demo bar, Dotwell's own bar, then the page. */
 export default function DemoLayout({ children }: LayoutProps<"/dashboard/demo">) {

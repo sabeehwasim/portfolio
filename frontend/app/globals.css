@@ -45,10 +45,13 @@ html {
   scroll-behavior: smooth;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* In the base layer, so a control's own rounding (a pill, a rounded button) wins over the 4px given to the rest. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

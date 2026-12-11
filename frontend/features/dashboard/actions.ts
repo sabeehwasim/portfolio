@@ -7,9 +7,9 @@ import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
 import { STATUS_LABELS } from "./copy";
-import { restockInput, statusInput } from "./inputs";
+import { bulkStatusInput, restockInput, statusInput } from "./inputs";
 import { visitorKey } from "./limits";
-import { restockProduct, setOrderStatus } from "./mutations";
+import { restockProduct, setOrderStatus, setOrdersStatus } from "./mutations";
 import { DEMO_COOKIE, demoCookieOptions, sessionSecret, signSandboxId, verifySandboxCookie } from "./session";
 
 /** What the start, expired and reset forms show: nothing yet, or the busy message. */
@@ -51,6 +51,24 @@ export async function setStatusAction(_previous: ActionResult | null, form: Form
     const order = await setOrderStatus(db, sandboxId, orderId, status, now);
     if (!order) return { status: "invalid", message: "That order isn't in your demo copy." };
     return { status: "ok", message: `Order #${order.number} marked ${STATUS_LABELS[status].toLowerCase()}` };
+  });
+}
+
+/** Moves the ticked orders to packed or shipped, from the selection bar on the orders page. */
+export async function bulkStatusAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const input = bulkStatusInput.safeParse({ orderIds: form.getAll("orderId"), status: form.get("status") });
+  if (!input.success) {
+    // Only the count has words a visitor can act on; anything else is a hand-made request.
+    const [issue] = input.error.issues;
+    const aboutCount = issue.path.length === 1 && issue.path[0] === "orderIds";
+    return { status: "invalid", message: aboutCount ? issue.message : "Choose orders and a status." };
+  }
+  const { orderIds, status } = input.data;
+  return changeCopy(async (db, sandboxId, now) => {
+    const found = await setOrdersStatus(db, sandboxId, orderIds, status, now);
+    if (found === 0) return { status: "invalid", message: "Those orders aren't in your demo copy." };
+    const label = STATUS_LABELS[status].toLowerCase();
+    return { status: "ok", message: `${found} ${found === 1 ? "order" : "orders"} marked ${label}` };
   });
 }
 

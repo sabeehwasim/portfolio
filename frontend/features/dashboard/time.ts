@@ -55,6 +55,11 @@ export function storeDate(instant: Date): string {
   return isoDate(wallClockMs(instant));
 }
 
+/** "2026-12-08 22:10": New York's clocks at `instant`, to the minute, for files. */
+export function storeDateTime(instant: Date): string {
+  return new Date(wallClockMs(instant)).toISOString().slice(0, 16).replace("T", " ");
+}
+
 export function addDays(date: string, days: number): string {
   return isoDate(dateMs(date) + days * DAY_MS);
 }

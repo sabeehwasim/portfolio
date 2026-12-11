@@ -1,10 +1,11 @@
-import { and, asc, count, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products } from "@/db/schema";
 import { daysOfCover, SALES_WINDOW_MS, sellsOutSoon, type WeekSales, weekSales } from "../metrics";
 import { addDays, startOfStoreDay, storeDate, weekStart } from "../time";
+import { type ItemChip, itemChips } from "./items";
 
-export type ItemChip = { productId: number; name: string; variant: string; colour: string; quantity: number };
+export type { ItemChip } from "./items";
 export type ToPackRow = {
   id: number;
   number: number;
@@ -93,30 +94,6 @@ async function packingQueue(db: Db, sandboxId: string, today: string): Promise<T
     rows.map((row) => row.id),
   );
   return { ...totals, rows: rows.map((row) => ({ ...row, items: chips.get(row.id) ?? [] })) };
-}
-
-async function itemChips(db: Db, sandboxId: string, orderIds: number[]): Promise<Map<number, ItemChip[]>> {
-  const chips = new Map<number, ItemChip[]>();
-  if (orderIds.length === 0) return chips;
-  const rows = await db
-    .select({
-      orderId: orderItems.orderId,
-      productId: orderItems.productId,
-      name: products.name,
-      variant: products.variant,
-      colour: products.colour,
-      quantity: orderItems.quantity,
-    })
-    .from(orderItems)
-    .innerJoin(products, and(eq(products.sandboxId, orderItems.sandboxId), eq(products.id, orderItems.productId)))
-    .where(and(eq(orderItems.sandboxId, sandboxId), inArray(orderItems.orderId, orderIds)))
-    .orderBy(asc(orderItems.orderId), asc(orderItems.productId));
-  for (const { orderId, ...chip } of rows) {
-    const list = chips.get(orderId) ?? [];
-    list.push(chip);
-    chips.set(orderId, list);
-  }
-  return chips;
 }
 
 async function runningLow(db: Db, sandboxId: string, now: Date): Promise<TodayData["low"]> {

@@ -45,3 +45,28 @@ export function TodaySkeleton() {
     </div>
   );
 }
+
+/** The orders page in outline: heading, filters, and a full page of empty rows at the table's row height. */
+export function OrdersSkeleton() {
+  return (
+    <div>
+      <p className="sr-only">Loading…</p>
+      <div aria-hidden="true">
+        <div className="mb-[18px] flex items-center gap-3.5">
+          <Bar className="h-[34px] w-36" />
+          <Bar className="ml-auto h-8 w-24" />
+        </div>
+        <div className={`${panel} h-[90px]`} />
+        <div className={`${panel} mt-4`}>
+          <div className="flex h-[60px] items-center px-5">
+            <Bar className="h-5 w-28" />
+          </div>
+          {Array.from({ length: 26 }, (_, row) => (
+            <div key={row} className="h-12 border-t border-dw-line" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+

@@ -10,8 +10,17 @@ const CONTROLS = "a[href], button:not([disabled]), input:not([type='hidden']), s
  * panel's heading when the list empties. A keyboard user carries on where they were instead of starting again
  * at the top of the page. Focus that has moved outside the list is left alone.
  */
-export function FocusKeepingList({ children, className }: { children: ReactNode; className?: string }) {
-  const listRef = useRef<HTMLUListElement>(null);
+export function FocusKeepingList({
+  children,
+  className,
+  as: Tag = "ul",
+}: {
+  children: ReactNode;
+  className?: string;
+  /** A list of `li` rows, or a table body of `tr` rows. */
+  as?: "ul" | "tbody";
+}) {
+  const listRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const list = listRef.current;
@@ -64,9 +73,14 @@ export function FocusKeepingList({ children, className }: { children: ReactNode;
   }, []);
 
   return (
-    <ul ref={listRef} className={className}>
+    <Tag
+      ref={(element: HTMLElement | null) => {
+        listRef.current = element;
+      }}
+      className={className}
+    >
       {children}
-    </ul>
+    </Tag>
   );
 }
 

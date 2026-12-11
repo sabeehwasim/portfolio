@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ORDER_STATUSES } from "@/db/schema/dashboard";
 
 /** The largest id a Postgres integer column holds. Anything above it can't name a row. */
-const MAX_ID = 2_147_483_647;
+export const MAX_ID = 2_147_483_647;
 
 const id = z.coerce.number().int().positive().max(MAX_ID);
 
@@ -22,4 +22,10 @@ export const restockInput = z.object({
     .int({ error: UNITS_MESSAGE })
     .min(1, { error: UNITS_MESSAGE })
     .max(10_000, { error: UNITS_MESSAGE }),
+});
+
+/** Moving the ticked orders on one page to packed or shipped, as the selection bar sends it. */
+export const bulkStatusInput = z.object({
+  orderIds: z.array(id).min(1, { error: "Select at least one order." }).max(100, { error: "Select at most 100 orders at a time." }),
+  status: z.enum(["packed", "shipped"]),
 });

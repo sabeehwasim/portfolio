@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { restockInput, statusInput } from "@/features/dashboard/inputs";
+import { bulkStatusInput, restockInput, statusInput } from "@/features/dashboard/inputs";
 
 const UNITS_MESSAGE = "Enter a whole number of units from 1 to 10,000.";
 
@@ -24,5 +24,18 @@ describe("action inputs", () => {
   it("accepts only the five statuses", () => {
     expect(statusInput.parse({ orderId: "5", status: "packed" })).toEqual({ orderId: 5, status: "packed" });
     expect(statusInput.safeParse({ orderId: "5", status: "lost" }).success).toBe(false);
+  });
+
+  it("changes 1 to 100 selected orders to packed or shipped", () => {
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+    expect(bulkStatusInput.parse({ orderIds: ["4", "9"], status: "packed" })).toEqual({ orderIds: [4, 9], status: "packed" });
+    expect(bulkStatusInput.safeParse({ orderIds: range(1, 100), status: "shipped" }).success).toBe(true);
+    expect(bulkStatusInput.safeParse({ orderIds: range(1, 101), status: "shipped" }).error?.issues[0].message).toBe(
+      "Select at most 100 orders at a time.",
+    );
+    expect(bulkStatusInput.safeParse({ orderIds: [], status: "shipped" }).error?.issues[0].message).toBe(
+      "Select at least one order.",
+    );
+    expect(bulkStatusInput.safeParse({ orderIds: ["4"], status: "delivered" }).success).toBe(false);
   });
 });

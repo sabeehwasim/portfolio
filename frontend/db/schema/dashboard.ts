@@ -1,4 +1,5 @@
 import { date, foreignKey, index, integer, pgSchema, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { ORDER_STATUSES } from "./order-statuses";
 
 /**
  * Project #1, the Dotwell dashboard. Every visitor gets a private copy ("sandbox") of a generated
@@ -7,8 +8,7 @@ import { date, foreignKey, index, integer, pgSchema, primaryKey, text, timestamp
  */
 export const dashboard = pgSchema("dashboard");
 
-export const ORDER_STATUSES = ["to_pack", "packed", "shipped", "delivered", "refunded"] as const;
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export { ORDER_STATUSES, type OrderStatus } from "./order-statuses";
 
 export const orderStatus = dashboard.enum("order_status", ORDER_STATUSES);
 

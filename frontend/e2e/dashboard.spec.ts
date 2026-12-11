@@ -28,8 +28,43 @@ test("main flow", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Restock", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("restocked to");
 
+  // Orders: filter, search from the top bar (which keeps the filter), clear, change a page at once, export.
+  const tabs = page.getByRole("navigation", { name: "Dashboard" });
+  await tabs.getByRole("link", { name: /^Orders/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  await expect(page).toHaveTitle("Orders | Dashboard demo | Sabeeh Wasim");
+  // The focus outline shows without reshaping the control: a round status button stays round.
+  const firstStatus = page.getByRole("button", { name: /status of order/ }).first();
+  const radius = await firstStatus.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+  await page.locator("tbody tr").first().getByRole("link").focus();
+  await page.keyboard.press("Tab");
+  await expect(firstStatus).toBeFocused();
+  expect(await firstStatus.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  expect(await firstStatus.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe(radius);
+  await page.getByRole("checkbox", { name: "To pack" }).check();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/status=to_pack/);
+  const customers = page.getByTestId("order-customer");
+  const customer = (await customers.first().textContent()) ?? "";
+  const search = page.getByRole("searchbox", { name: "Search orders" });
+  await search.fill(customer);
+  await search.press("Enter");
+  await expect(page).toHaveURL(/[?&]q=.*status=to_pack/);
+  await expect(customers.first()).toHaveText(customer);
+  await expect(customers.filter({ hasNotText: customer })).toHaveCount(0);
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/demo\/orders$/);
+  await page.getByRole("checkbox", { name: "Select all orders on this page" }).check();
+  await page.getByRole("button", { name: "Mark shipped" }).click();
+  await expect(page.getByRole("status")).toContainText("orders marked shipped");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^dotwell-orders-\d{4}-\d{2}-\d{2}\.csv$/);
+
   // Later tasks add their steps here, before the reset.
 
+  await tabs.getByRole("link", { name: "Today" }).click();
+  await expect(today(page)).toBeVisible();
   const before = await demoCookie(page);
   await page.getByRole("button", { name: "Reset demo data" }).click();
   await expect.poll(() => demoCookie(page)).not.toBe(before);
@@ -43,6 +78,18 @@ test("demo pages fit a 360px phone", async ({ page }) => {
   await expect(today(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   // Later tasks add Orders, an order's page, Inventory, Import and Reports here.
+});
+
+test("a sub-page without a copy goes to the start card", async ({ page }) => {
+  await page.goto("/dashboard/demo/orders");
+  await expect(page).toHaveURL(/\/dashboard\/demo$/);
+  await expect(page.getByRole("button", { name: "Open the demo" })).toBeVisible();
+});
+
+test("export without a copy goes to the start card", async ({ page }) => {
+  const response = await page.request.get("/dashboard/demo/orders/export.csv", { maxRedirects: 0 });
+  expect(response.status()).toBe(303);
+  expect(response.headers().location).toMatch(/\/dashboard\/demo$/);
 });
 
 test("an expired copy offers a new one", async ({ page }) => {
