@@ -1,0 +1,28 @@
+# Sabeeh Wasim — portfolio
+
+The source of [sabeehwasim.vercel.app](https://sabeehwasim.vercel.app): a portfolio of working
+demo projects (web apps, dashboards, automation tools and smaller utilities) built with
+Next.js, React and Python. Every demo uses a fictional business and sample data.
+
+## Layout
+
+- `frontend/` — the Next.js site: home page, project pages and live demos.
+- `backend/` — Python (FastAPI) services used by some demos, served under `/api/py/`.
+- `vercel.json` — deploys both as one Vercel project.
+
+## Run locally
+
+Requirements: Node 24, Python 3.12, [uv](https://docs.astral.sh/uv/).
+
+```bash
+# website
+cd frontend && npm install && npm run dev
+
+# Python services and their tests
+cd backend && uv sync --extra dev && uv run pytest
+
+# both together, as on Vercel (from the repository root)
+npx vercel dev -L
+```
+
+Checks: `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` in `frontend/`.
