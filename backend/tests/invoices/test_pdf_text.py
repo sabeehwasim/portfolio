@@ -60,3 +60,18 @@ def test_refusal_messages_are_the_spec_sentences():
         "scan": "This PDF is a scanned image with no text. Reading scans needs OCR, which this demo doesn't do.",
         "too_slow": "This PDF took too long to read.",
     }
+
+
+def test_a_file_that_never_finishes_reading_is_cut_off(monkeypatch):
+    import time
+
+    def endless(*args, **kwargs):
+        while True:
+            pass
+
+    monkeypatch.setattr(pdfplumber, "open", endless)
+    started = time.monotonic()
+    with pytest.raises(Unreadable) as refused:
+        read_pdf((SAMPLES / "northbeam-nb-24117.pdf").read_bytes(), seconds=0.3)
+    assert refused.value.code == "too_slow"
+    assert time.monotonic() - started < 2.5

@@ -1,6 +1,8 @@
 """A PDF's words with their positions, grouped into lines, or a plain reason why it can't be read."""
 
+import ctypes
 import re
+import threading
 import time
 import unicodedata
 from collections.abc import Callable
@@ -22,6 +24,10 @@ REFUSALS: dict[str, str] = {
 # Words whose tops are within this many points of a line's first word share that line.
 LINE_TOLERANCE = 3.0
 _WHITESPACE = re.compile(r"\s+")
+
+
+class _Deadline(BaseException):
+    """Raised inside a reading thread that ran out of time. Not an Exception, so nothing on the way catches it."""
 
 
 class Unreadable(Exception):
@@ -99,6 +105,12 @@ def _lines(words: list[Word]) -> list[TextLine]:
     return lines
 
 
+def _stop(thread: threading.Thread) -> None:
+    """Raise `_Deadline` inside the thread at its next Python instruction (pdfminer is pure Python)."""
+    if thread.ident is not None:
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread.ident), ctypes.py_object(_Deadline))
+
+
 def read_pdf(
     data: bytes,
     *,
@@ -106,16 +118,41 @@ def read_pdf(
     seconds: float = 5.0,
     clock: Callable[[], float] = time.monotonic,
 ) -> PdfText:
-    """Read every page's words, or raise `Unreadable` with the reason."""
+    """Read every page's words, or raise `Unreadable` with the reason.
+
+    The reading runs in its own thread with a hard deadline, so one pathological page can't hold the request
+    (and the plan's compute) for minutes.
+    """
     if b"%PDF-" not in data[:1024]:
         raise Unreadable("not_pdf")
+    outcome: dict[str, object] = {}
+
+    def work() -> None:
+        try:
+            outcome["text"] = _read(data, max_pages=max_pages, seconds=seconds, clock=clock)
+        except BaseException as error:  # handed back to the caller below
+            outcome["error"] = error
+
+    reader = threading.Thread(target=work, name="invoice-pdf-reader", daemon=True)
+    reader.start()
+    reader.join(seconds)
+    if reader.is_alive():
+        _stop(reader)
+        reader.join(1.0)
+        raise Unreadable("too_slow")
+    if "error" in outcome:
+        raise outcome["error"]  # type: ignore[misc]
+    return outcome["text"]  # type: ignore[return-value]
+
+
+def _read(data: bytes, *, max_pages: int, seconds: float, clock: Callable[[], float]) -> PdfText:
+    started = clock()
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
             if not pdf.pages:
                 raise Unreadable("damaged")
             if len(pdf.pages) > max_pages:
                 raise Unreadable("too_many_pages")
-            started = clock()
             pages: list[PageText] = []
             for page in pdf.pages:
                 words = [
