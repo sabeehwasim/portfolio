@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOARD_LIMITS, addCard, countCards, deleteCard, seedBoard } from "@/features/tasks/board";
 import { TaskBoard } from "@/features/tasks/components/TaskBoard";
 import { STORAGE_KEY } from "@/features/tasks/storage";
@@ -18,7 +18,30 @@ async function renderBoard() {
   return user;
 }
 
+/**
+ * The board with its clock held: Undo's eight seconds pass only when a test moves the clock on, so a slow machine
+ * can't run them out between a deletion and the click on Undo.
+ */
+async function renderBoardWithHeldClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // Testing Library moves fake timers on between steps only when it finds Jest; this lends it Vitest's clock.
+  vi.stubGlobal("jest", { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) });
+  const user = userEvent.setup({
+    advanceTimers: (ms) => {
+      vi.advanceTimersByTime(ms);
+    },
+  });
+  render(<TaskBoard />);
+  await screen.findByRole("region", { name: "To do" });
+  return user;
+}
+
 describe("the team board", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it("shows the sample board after loading", async () => {
     await renderBoard();
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
@@ -82,7 +105,7 @@ describe("the team board", () => {
   });
 
   it("a deleted card can be brought back", async () => {
-    const user = await renderBoard();
+    const user = await renderBoardWithHeldClock();
     await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
     expect(screen.getByText(`Deleted ‘${SIZE_CHART}’.`)).toBeInTheDocument();
@@ -94,8 +117,19 @@ describe("the team board", () => {
     expect(screen.queryByText(`Deleted ‘${SIZE_CHART}’.`)).not.toBeInTheDocument();
   });
 
+  it("offers Undo for eight seconds", async () => {
+    const user = await renderBoardWithHeldClock();
+    await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
+    await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
+    act(() => vi.advanceTimersByTime(7_999));
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(screen.queryByText(`Deleted ‘${SIZE_CHART}’.`)).not.toBeInTheDocument();
+  });
+
   it("Undo lasts through other changes and brings back only what was deleted", async () => {
-    const user = await renderBoard();
+    const user = await renderBoardWithHeldClock();
     await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
     const ideas = columnRegion("Ideas");
@@ -113,7 +147,7 @@ describe("the team board", () => {
     const more = counter("more");
     while (countCards(board) < BOARD_LIMITS.cards) board = addCard(board, board.columns[0].id, "Idea", more);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(board));
-    const user = await renderBoard();
+    const user = await renderBoardWithHeldClock();
     await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
     const todo = columnRegion("To do");
