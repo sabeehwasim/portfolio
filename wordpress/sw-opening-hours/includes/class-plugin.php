@@ -46,7 +46,7 @@ final class Plugin
         );
         // The endpoints come from here, never from the page: a post can't point the script somewhere else.
         $endpoints = ['status' => rest_url('opening-hours/v1/status'), 'hours' => rest_url('opening-hours/v1/hours')];
-        wp_add_inline_script(self::VIEW_SCRIPT, 'var swOpeningHours = ' . wp_json_encode($endpoints) . ';', 'before');
+        wp_add_inline_script(self::VIEW_SCRIPT, 'window.swOpeningHours = ' . wp_json_encode($endpoints) . ';', 'before');
         register_block_type(dirname(self::$file) . '/blocks/hours');
         register_block_type(dirname(self::$file) . '/blocks/status');
         add_shortcode('opening_hours', [Render::class, 'hoursShortcode']);

@@ -15,12 +15,47 @@ const PLUGIN = join(SITE, "sw-opening-hours").replaceAll("\\", "/");
 const BLUEPRINT = join(SITE, "blueprint.json").replaceAll("\\", "/");
 export const WORDPRESS_URL = "http://127.0.0.1:9400";
 
+/**
+ * Test-only, never in the demo: a stand-in for a translation plugin. `?lang=fr` renders a page in French, Monday's
+ * French name stands in for WordPress's translations, and an empty fr_FR.mo makes French count as installed, so the
+ * plugin's endpoints may switch to it. A test can then see which language the hours came back in. Also a page with
+ * only the badge, which asks the status endpoint rather than the hours endpoint.
+ */
+const LANGUAGE_STAND_IN = `<?php
+add_filter('locale', function ($locale) {
+    return isset($_GET['lang']) && $_GET['lang'] === 'fr' ? 'fr_FR' : $locale;
+});
+add_filter('gettext', function ($translation, $text) {
+    return $text === 'Monday' && determine_locale() === 'fr_FR' ? 'lundi' : $translation;
+}, 10, 2);
+`;
+const BADGE_ONLY_PAGE = `<?php
+require_once '/wordpress/wp-load.php';
+wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Open now', 'post_name' => 'open-now',
+    'post_content' => '<!-- wp:sw-opening-hours/status /-->']);
+`;
+
+function testBlueprint(): Record<string, unknown> {
+  const blueprint = demoBlueprint({ kind: "mounted" });
+  return {
+    ...blueprint,
+    steps: [
+      ...(blueprint.steps as object[]),
+      { step: "mkdir", path: "/wordpress/wp-content/mu-plugins" },
+      { step: "writeFile", path: "/wordpress/wp-content/mu-plugins/e2e-language.php", data: LANGUAGE_STAND_IN },
+      { step: "mkdir", path: "/wordpress/wp-content/languages" },
+      { step: "writeFile", path: "/wordpress/wp-content/languages/fr_FR.mo", data: "" },
+      { step: "runPHP", code: BADGE_ONLY_PAGE },
+    ],
+  };
+}
+
 // Workers load this file too; only the runner prepares the site, before it starts the server.
 if (!process.env.TEST_WORKER_INDEX) {
   rmSync(SITE, { recursive: true, force: true });
   mkdirSync(SITE, { recursive: true });
   cpSync(join(__dirname, "../wordpress/sw-opening-hours"), PLUGIN, { recursive: true });
-  writeFileSync(BLUEPRINT, JSON.stringify(demoBlueprint({ kind: "mounted" }), null, 2));
+  writeFileSync(BLUEPRINT, JSON.stringify(testBlueprint(), null, 2));
 }
 
 export default defineConfig({

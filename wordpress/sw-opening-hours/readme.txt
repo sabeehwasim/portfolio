@@ -35,7 +35,7 @@ Yes: turn off "Show special days" in the block's settings, or use `[opening_hour
 
 = Do the blocks work with page caching? =
 
-Yes. A cached page first shows what was true when it was cached. Then, as the page loads and every five minutes while it stays open, the badge asks `/wp-json/opening-hours/v1/status` for the current status, and the hours block asks `/wp-json/opening-hours/v1/hours` for today's hours and the special days coming up.
+Yes. A cached page first shows what was true when it was cached. Then, as the page loads and every five minutes while it stays open, it asks once for what's true now, in the page's language: `/wp-json/opening-hours/v1/hours` for today's hours, the special days coming up and the badge, or `/wp-json/opening-hours/v1/status` on a page with only the badge.
 
 = What does deleting the plugin remove? =
 

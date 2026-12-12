@@ -1,6 +1,7 @@
-// Keeps a cached page true. The open-now badge asks the status endpoint for what's true now, and the hours block asks
-// the hours endpoint for its tables, so today's row and the special days move on at midnight and follow changed
-// settings. Both ask on load, every five minutes while the page is visible, and when it's shown again. If an
+// Keeps a cached page true. The open-now badge gets what's true now, and the hours blocks get their tables as they
+// are today, so today's row and the special days move on at midnight and follow changed settings. A page asks once:
+// the hours endpoint when it has hours blocks (it answers for the badge too), else the status endpoint. It asks on
+// load, every five minutes while the page is visible, and when it's shown again, in the page's language. If the
 // endpoint can't be reached, what the page came with stays.
 (function () {
   "use strict";
@@ -14,11 +15,29 @@
     || (badges.length === 0 && hours.length === 0)) {
     return;
   }
+  const first = hours[0] || badges[0];
+  const locale = first.getAttribute("data-locale") || "";
   let timer = 0;
 
-  async function ask(url) {
+  /** A block's kind: special days shown, then today marked, each "1" or "0". */
+  function kind(block) {
+    return (block.getAttribute("data-special-days") === "0" ? "0" : "1")
+      + (block.getAttribute("data-highlight-today") === "0" ? "0" : "1");
+  }
+
+  function url(endpoint, params) {
+    const address = new URL(endpoint, window.location.href);
+    Object.keys(params).forEach(function (name) {
+      if (params[name]) {
+        address.searchParams.set(name, params[name]);
+      }
+    });
+    return address.toString();
+  }
+
+  async function ask(address) {
     try {
-      const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+      const response = await fetch(address, { cache: "no-store", headers: { Accept: "application/json" } });
       return response.ok ? await response.json() : null;
     } catch {
       // Offline, or the endpoint is blocked.
@@ -26,12 +45,8 @@
     }
   }
 
-  async function refreshBadges() {
-    if (badges.length === 0) {
-      return;
-    }
-    const status = await ask(endpoints.status);
-    if (!status || typeof status.open !== "boolean" || typeof status.message !== "string") {
+  function showStatus(status) {
+    if (typeof status.open !== "boolean" || typeof status.message !== "string") {
       return;
     }
     badges.forEach(function (badge) {
@@ -44,35 +59,33 @@
     });
   }
 
-  /** The hours endpoint for a block's options; blocks with the same options share one request. */
-  function hoursUrl(block) {
-    const url = new URL(endpoints.hours, window.location.href);
-    url.searchParams.set("special_days", block.getAttribute("data-special-days") === "0" ? "0" : "1");
-    url.searchParams.set("highlight_today", block.getAttribute("data-highlight-today") === "0" ? "0" : "1");
-    return url.toString();
-  }
-
-  async function refreshHours() {
-    const urls = Array.from(new Set(hours.map(hoursUrl)));
-    await Promise.all(urls.map(async function (url) {
-      const fresh = await ask(url);
-      if (!fresh || typeof fresh.version !== "string" || typeof fresh.html !== "string") {
+  function showHours(fresh) {
+    hours.forEach(function (block) {
+      const tables = fresh && fresh[kind(block)];
+      if (!tables || typeof tables.version !== "string" || typeof tables.html !== "string"
+        || block.getAttribute("data-version") === tables.version) {
         return;
       }
-      hours.forEach(function (block) {
-        if (hoursUrl(block) !== url || block.getAttribute("data-version") === fresh.version) {
-          return;
-        }
-        // The plugin's own HTML, escaped when it was rendered, from the endpoint the plugin named.
-        block.innerHTML = fresh.html;
-        block.setAttribute("data-version", fresh.version);
-      });
-    }));
+      // The plugin's own HTML, escaped when it was rendered, from the endpoint the plugin named.
+      block.innerHTML = tables.html;
+      block.setAttribute("data-version", tables.version);
+    });
   }
 
-  function refresh() {
-    refreshBadges();
-    refreshHours();
+  async function refresh() {
+    if (hours.length === 0) {
+      const status = await ask(url(endpoints.status, { locale: locale }));
+      if (status) {
+        showStatus(status);
+      }
+      return;
+    }
+    const kinds = Array.from(new Set(hours.map(kind)));
+    const answer = await ask(url(endpoints.hours, { variants: kinds.join(","), locale: locale }));
+    if (answer) {
+      showStatus(answer);
+      showHours(answer.hours);
+    }
   }
 
   function watch() {

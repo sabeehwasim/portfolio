@@ -25,9 +25,10 @@ final class Render
         $highlight = !isset($atts['highlightToday']) || $atts['highlightToday'];
         $tables = self::hoursTables($schedule, $now, $special, $highlight);
         return sprintf(
-            '<div class="sw-opening-hours" data-special-days="%d" data-highlight-today="%d" data-version="%s">%s</div>',
+            '<div class="sw-opening-hours" data-special-days="%d" data-highlight-today="%d" data-locale="%s" data-version="%s">%s</div>',
             $special ? 1 : 0,
             $highlight ? 1 : 0,
+            esc_attr(determine_locale()),
             esc_attr(self::version($tables)),
             $tables
         );
@@ -90,8 +91,9 @@ final class Render
         self::$used = true;
         $status = $schedule->status($now);
         return sprintf(
-            '<p class="sw-open-now %s"><span class="sw-open-now__dot" aria-hidden="true"></span><span class="sw-open-now__text">%s</span></p>',
+            '<p class="sw-open-now %s" data-locale="%s"><span class="sw-open-now__dot" aria-hidden="true"></span><span class="sw-open-now__text">%s</span></p>',
             $status['open'] ? 'is-open' : 'is-closed',
+            esc_attr(determine_locale()),
             esc_html(self::message($status, $now))
         );
     }

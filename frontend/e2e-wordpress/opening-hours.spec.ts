@@ -69,11 +69,12 @@ test("the Visit us page shows the week with today marked, and the open-now badge
 });
 
 test("the badge takes the status endpoint's answer, so a cached page isn't stale", async ({ page }) => {
-  // An answer the bakery never gives, so the badge can only have it from the endpoint.
+  // A page with only the badge asks the status endpoint. An answer the bakery never gives, so the badge can only
+  // have it from the endpoint.
   await page.route(STATUS_REQUEST, (route) =>
     route.fulfill({ json: { open: true, message: "Open now · closes at 21:15" } }),
   );
-  await page.goto("/visit-us/");
+  await page.goto("/open-now/");
   await expect(badge(page)).toHaveText("Open now · closes at 21:15");
   await expect(badge(page)).toHaveClass(/is-open/);
 
@@ -81,7 +82,7 @@ test("the badge takes the status endpoint's answer, so a cached page isn't stale
   await page.unroute(STATUS_REQUEST);
   await page.route(STATUS_REQUEST, (route) => route.abort());
   const failed = page.waitForEvent("requestfailed", (request) => STATUS_REQUEST.test(request.url()));
-  await page.goto("/visit-us/");
+  await page.goto("/open-now/");
   await failed;
   await expect(badge(page)).toHaveText((await status(page)).message);
 });
@@ -114,6 +115,40 @@ test("the hours on a cached page catch up: today's row and the special days are 
   await failed;
   await expect(specialDaysTable(page)).toContainText("Oven repairs");
   await expect(specialDaysTable(page)).not.toContainText("Stocktake");
+});
+
+test("a page with the badge and the hours asks the server once", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (STATUS_REQUEST.test(request.url()) || HOURS_REQUEST.test(request.url())) asked.push(request.url());
+  });
+  // The hours endpoint's answer for the badge, changed to one the bakery never gives.
+  await page.route(HOURS_REQUEST, async (route) => {
+    const response = await route.fetch();
+    const body = { ...(await response.json()), open: true, message: "Open now · closes at 21:15" };
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto("/visit-us/");
+  await expect(badge(page)).toHaveText("Open now · closes at 21:15");
+  await page.waitForLoadState("networkidle");
+  // The Visit us page has the badge, the hours block and the hours shortcode, which leaves out the special days.
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toMatch(HOURS_REQUEST);
+  expect(new URL(asked[0]).searchParams.get("variants")).toBe("11,01");
+});
+
+test("a page in another language gets its hours back in that language", async ({ page }) => {
+  // The French page as a cache kept it, from another day: its hours are swapped for today's.
+  await page.route(/\/visit-us\/\?lang=fr$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(/data-version="[0-9a-f]{32}"/g, 'data-version="stale"');
+    await route.fulfill({ response, body });
+  });
+  await page.goto("/visit-us/?lang=fr");
+  const block = page.locator(".sw-opening-hours").first();
+  await expect(block).not.toHaveAttribute("data-version", "stale");
+  await expect(weekTable(page)).toContainText("lundi");
+  await expect(weekTable(page)).not.toContainText("Monday");
 });
 
 test("a special day closed today changes the badge", async ({ page }) => {
@@ -173,15 +208,21 @@ test("the status endpoint answers with open and a message, uncached", async ({ p
   expect(body.message).toMatch(OPEN_OR_CLOSED);
 });
 
-test("the hours endpoint answers with the tables a block shows, uncached", async ({ page }) => {
-  const response = await page.request.get(`${HOURS}?special_days=0`);
+test("the hours endpoint answers for each kind of block asked for, and for the badge, uncached", async ({ page }) => {
+  const response = await page.request.get(`${HOURS}?variants=11,01`);
   expect(response.status()).toBe(200);
   expect(response.headers()["cache-control"]).toContain("no-store");
   const body = await response.json();
-  expect(Object.keys(body).sort()).toEqual(["html", "version"]);
-  expect(body.html).toContain('<table class="sw-opening-hours__week">');
-  expect(body.html).not.toContain("sw-opening-hours__special");
-  expect((await (await page.request.get(HOURS)).json()).html).toContain('<table class="sw-opening-hours__special">');
+  expect(Object.keys(body).sort()).toEqual(["hours", "message", "open"]);
+  expect(body).toMatchObject(await status(page));
+  // Each kind: special days shown or not, then today marked or not.
+  expect(Object.keys(body.hours).sort()).toEqual(["01", "11"]);
+  expect(body.hours["11"].html).toContain('<table class="sw-opening-hours__special">');
+  expect(body.hours["01"].html).toContain('<table class="sw-opening-hours__week">');
+  expect(body.hours["01"].html).not.toContain("sw-opening-hours__special");
+  expect(body.hours["11"].version).toMatch(/^[0-9a-f]{32}$/);
+  // Anything else asked for is the block as it comes.
+  expect(Object.keys((await (await page.request.get(`${HOURS}?variants=x`)).json()).hours)).toEqual(["11"]);
 });
 
 test("the shortcodes work in a classic paragraph", async ({ page }) => {
