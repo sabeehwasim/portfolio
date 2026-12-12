@@ -22,21 +22,23 @@ export async function openCopy(db: Db, options: CopyOptions): Promise<CopyResult
   return startCopy(db, options);
 }
 
-/** Swaps the visitor's copy for a fresh one. A refused reset leaves the old copy as it was. */
+/**
+ * Swaps the visitor's copy for a fresh one. The room check leaves the old copy out, and the old copy goes only once
+ * the limits and storage have said yes, so a refused reset leaves it as it was.
+ */
 export async function resetCopy(db: Db, options: CopyOptions): Promise<CopyResult> {
-  const { currentId } = options;
-  return startCopy(db, options, currentId ? () => deleteSandbox(db, currentId) : undefined);
+  return startCopy(db, options, options.currentId ?? undefined);
 }
 
 async function startCopy(
   db: Db,
   { visitorKey, now, storage }: CopyOptions,
-  beforeRoomCheck?: () => Promise<void>,
+  replacing?: string,
 ): Promise<CopyResult> {
   const { allowed } = await checkRateLimit(db, { ...DEMO_LIMITS.start, clientKey: visitorKey, now });
   if (!allowed) return { status: "busy" };
-  await beforeRoomCheck?.();
-  if (!(await hasRoomForCopy(db, now, storage))) return { status: "busy" };
+  if (!(await hasRoomForCopy(db, now, storage, replacing))) return { status: "busy" };
+  if (replacing) await deleteSandbox(db, replacing);
   return { status: "ready", sandboxId: await createSandbox(db, now) };
 }
 

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, count, eq, gt, isNotNull, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, sandboxes } from "@/db/schema";
 import type { NightlyJob } from "@/lib/nightly";
@@ -73,15 +73,24 @@ export async function deleteSandbox(db: Db, id: string): Promise<void> {
   await db.delete(sandboxes).where(eq(sandboxes.id, id));
 }
 
-/** False when the database is at its size cap or more copies than the cap are live. */
-export async function hasRoomForCopy(db: Db, now: Date, limits: StorageLimits = STORAGE_LIMITS): Promise<boolean> {
+/**
+ * False when the database is at its size cap or more copies than the cap are live. A reset leaves out the copy it
+ * is about to replace, so it can check for room before deleting anything.
+ */
+export async function hasRoomForCopy(
+  db: Db,
+  now: Date,
+  limits: StorageLimits = STORAGE_LIMITS,
+  replacing?: string,
+): Promise<boolean> {
+  const live = gt(sandboxes.createdAt, new Date(now.getTime() - COPY_LIFETIME_MS));
   const [row] = await db
     .select({
       bytes: sql<number>`pg_database_size(current_database())::float8`.mapWith(Number),
       copies: count(),
     })
     .from(sandboxes)
-    .where(gt(sandboxes.createdAt, new Date(now.getTime() - COPY_LIFETIME_MS)));
+    .where(replacing ? and(live, ne(sandboxes.id, replacing)) : live);
   return row.bytes < limits.maxBytes && row.copies <= limits.maxCopies;
 }
 

@@ -70,6 +70,28 @@ describe("demo copies", () => {
     expect(await findLiveSandbox(db, first.sandboxId, NOW)).not.toBeNull();
   });
 
+  it("a reset refused by the copy cap keeps the visitor's old copy", async () => {
+    const mine = await openCopy(db, options());
+    const theirs = await openCopy(db, { ...options(), visitorKey: "visitor-b" });
+    if (mine.status !== "ready" || theirs.status !== "ready") throw new Error("expected copies");
+    const full = { maxBytes: Number.MAX_SAFE_INTEGER, maxCopies: 0 };
+
+    expect(await resetCopy(db, { ...options(mine.sandboxId), storage: full })).toEqual({ status: "busy" });
+    expect(await findLiveSandbox(db, mine.sandboxId, NOW)).not.toBeNull();
+    expect(await copyCount()).toBe(2);
+  });
+
+  it("a reset at the copy cap makes room for itself", async () => {
+    const mine = await openCopy(db, options());
+    if (mine.status !== "ready") throw new Error("expected a copy");
+    const full = { maxBytes: Number.MAX_SAFE_INTEGER, maxCopies: 0 };
+
+    const fresh = await resetCopy(db, { ...options(mine.sandboxId), storage: full });
+    expect(fresh.status).toBe("ready");
+    expect(await findLiveSandbox(db, mine.sandboxId, NOW)).toBeNull();
+    expect(await copyCount()).toBe(1);
+  });
+
   it("runs a change only on a live copy", async () => {
     const change = vi.fn(async () => OK);
     const live = await openCopy(db, options());
