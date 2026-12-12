@@ -28,6 +28,26 @@ afterEach(() => {
 });
 
 describe("Export CSV", () => {
+  it("says it's exporting until the file arrives", async () => {
+    const user = userEvent.setup();
+    let answer: (response: Response) => void = () => {};
+    const { save, link } = showLink(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    await user.click(link);
+
+    expect(link).toHaveTextContent("Exporting…");
+    expect(link).toHaveAttribute("aria-busy", "true");
+    answer(new Response("sku\n", { headers: { "Content-Disposition": `attachment; filename="${FILENAME}"` } }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(link).toHaveTextContent("Export CSV");
+    expect(link).not.toHaveAttribute("aria-busy");
+  });
+
   it("keeps the export's address, so it still works as a plain link", () => {
     const { link } = showLink(async () => new Response(""));
     expect(link).toHaveAttribute("href", HREF);
