@@ -242,6 +242,43 @@ describe("the smaller tools that are live", () => {
   });
 });
 
+describe("the Chrome extension", () => {
+  it("describes Table Export, and stays hidden until its screenshots and video are in", () => {
+    const extension = PROJECTS.find((p) => p.slug === "chrome-extension")!;
+    expect(extension.status).toBe("hidden");
+    expect(extension.title).toBe("Chrome extension");
+    expect(extension.summary).toBe("Copies any table on a web page into Excel or Google Sheets.");
+    expect(extension.tech).toEqual(["JavaScript", "Chrome APIs"]);
+    expect(extension.actionLabel).toBe("Watch the demo");
+    expect(extension.demoHref).toBe("/chrome-extension#video");
+    expect(extension.codePath).toBe("extensions/chrome");
+    expect(existsSync(join("..", extension.codePath))).toBe(true);
+    expect(extension.overview?.problem).toBe(
+      "Price lists, stock reports and league tables live on web pages, and copying one into a spreadsheet by hand loses merged cells, turns prices into text and takes ages.",
+    );
+    expect(extension.overview?.built).toBe(
+      "A Chrome extension that finds every table on the page you're looking at and turns the one you choose into an Excel file, a CSV file or text that pastes straight into Google Sheets. It reads the page only when you press its button, asks for no other access, and sends nothing anywhere.",
+    );
+    expect(extension.overview?.features).toEqual([
+      "Lists every table on the page by its caption or nearest heading, with its size",
+      "Hover a table in the list to find it on the page, or pick it on the page itself",
+      "Merged cells are filled in, so every row stands on its own in a spreadsheet",
+      "Prices and percentages arrive in Excel as numbers in the right format, while codes like 007 stay as text",
+      "Excel files get a bold, frozen header row and a filter; CSV files open cleanly in Excel",
+      "Asks Chrome for the least access an extension can have: only the tab you use it on, only when you press its button",
+    ]);
+    expect(extension.overview?.tech).toEqual([
+      "JavaScript",
+      "Chrome extensions (Manifest V3)",
+      "Chrome scripting API",
+      "Shadow DOM",
+      "Office Open XML",
+      "Vitest",
+      "Playwright",
+    ]);
+  });
+});
+
 describe("codeUrl", () => {
   it("keeps the form to Google Sheets hidden until the owner connects a sheet and a chat", () => {
     const forms = PROJECTS.find((p) => p.slug === "forms")!;

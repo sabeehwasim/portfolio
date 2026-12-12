@@ -18,6 +18,7 @@
     "make-mp4": "node scripts/make-mp4.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "downloads": "node scripts/build-downloads.mjs",
     "samples:invoices": "playwright test --config playwright.samples.config.ts"
   },
   "dependencies": {

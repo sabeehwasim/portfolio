@@ -1,0 +1,84 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { DOWNLOADS, zipFolder } from "@/scripts/build-downloads.mjs";
+import { readZip } from "./extension/zip-reader";
+
+const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const EXTENSION = join(FRONTEND, "../extensions/chrome");
+const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
+
+describe("the site's downloads", () => {
+  it("each committed download is exactly its folder, zipped", () => {
+    expect(DOWNLOADS.length).toBeGreaterThan(0);
+    for (const { folder, prefix, file, exclude } of DOWNLOADS) {
+      const committed = readFileSync(join(FRONTEND, file));
+      expect(zipFolder(folder, prefix, exclude).equals(committed), `${file} is out of date: run npm run downloads`).toBe(
+        true,
+      );
+    }
+  });
+
+  it("the extension zip holds the extension's files and not its type-checking files", () => {
+    const files = readZip(readFileSync(join(FRONTEND, "public/downloads/table-export.zip")));
+    const names = [...files.keys()];
+    // At the top of the zip: unzipping it on Windows or macOS makes one table-export folder with the manifest
+    // straight inside, the folder Chrome's Load unpacked wants.
+    expect(names).toEqual(expect.arrayContaining(["manifest.json", "background.js", "page/read.js", "icons/icon-128.png"]));
+    expect(names).not.toContain("tsconfig.json");
+    expect(names).not.toContain("globals.d.ts");
+    expect(text(files.get("manifest.json"))).toBe(readFileSync(join(EXTENSION, "manifest.json"), "utf8"));
+    expect([...files.get("icons/icon-128.png")!]).toEqual([...readFileSync(join(EXTENSION, "icons/icon-128.png"))]);
+  });
+});
+
+describe("zipFolder", () => {
+  let folder = "";
+  afterEach(() => {
+    if (folder) rmSync(folder, { recursive: true, force: true });
+    folder = "";
+  });
+
+  function makeFolder(files: Record<string, string | Uint8Array>): string {
+    folder = mkdtempSync(join(tmpdir(), "zip-folder-"));
+    for (const [path, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(folder, path)), { recursive: true });
+      writeFileSync(join(folder, path), contents);
+    }
+    return folder;
+  }
+
+  it("zips the files in path order under the prefix, leaving out the excluded ones and hidden files", () => {
+    const root = makeFolder({
+      "b.txt": "b",
+      "a/z.js": "z",
+      "a/b.json": "{}",
+      "skip.d.ts": "x",
+      ".DS_Store": "x",
+    });
+    const names = [...readZip(zipFolder(root, "kit/", ["skip.d.ts"])).keys()];
+    expect(names).toEqual(["kit/a/b.json", "kit/a/z.js", "kit/b.txt"]);
+  });
+
+  it("makes text files' line endings LF and leaves other files byte for byte", () => {
+    const binary = new Uint8Array([0x89, 0x0d, 0x0a, 0x1a, 0x0d]);
+    const root = makeFolder({ "page.js": "one\r\ntwo\r\n", "notes.md": "a\r\nb", "icon.png": binary });
+    const files = readZip(zipFolder(root, "", []));
+    expect(text(files.get("page.js"))).toBe("one\ntwo\n");
+    expect(text(files.get("notes.md"))).toBe("a\nb");
+    expect([...files.get("icon.png")!]).toEqual([...binary]);
+  });
+
+  it("makes the same bytes from the same files, whenever it runs", () => {
+    const root = makeFolder({ "manifest.json": "{}", "page/main.js": "go();" });
+    const first = zipFolder(root, "", []);
+    expect(zipFolder(root, "", []).equals(first)).toBe(true);
+    // Every entry is dated 2026-12-12 00:00, as an MS-DOS date and time.
+    const view = new DataView(first.buffer, first.byteOffset, first.byteLength);
+    expect(view.getUint16(10, true)).toBe(0);
+    expect(view.getUint16(12, true)).toBe(((2026 - 1980) << 9) | (12 << 5) | 12);
+  });
+});

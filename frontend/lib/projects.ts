@@ -241,11 +241,34 @@ export const PROJECTS: Project[] = [
     title: "Chrome extension",
     group: "small",
     status: "hidden",
-    summary: "A browser add-on, with a demo video and download.",
-    tech: ["JavaScript"],
+    summary: "Copies any table on a web page into Excel or Google Sheets.",
+    tech: ["JavaScript", "Chrome APIs"],
     actionLabel: "Watch the demo",
     demoHref: "/chrome-extension#video",
     codePath: "extensions/chrome",
+    overview: {
+      problem:
+        "Price lists, stock reports and league tables live on web pages, and copying one into a spreadsheet by hand loses merged cells, turns prices into text and takes ages.",
+      built:
+        "A Chrome extension that finds every table on the page you're looking at and turns the one you choose into an Excel file, a CSV file or text that pastes straight into Google Sheets. It reads the page only when you press its button, asks for no other access, and sends nothing anywhere.",
+      features: [
+        "Lists every table on the page by its caption or nearest heading, with its size",
+        "Hover a table in the list to find it on the page, or pick it on the page itself",
+        "Merged cells are filled in, so every row stands on its own in a spreadsheet",
+        "Prices and percentages arrive in Excel as numbers in the right format, while codes like 007 stay as text",
+        "Excel files get a bold, frozen header row and a filter; CSV files open cleanly in Excel",
+        "Asks Chrome for the least access an extension can have: only the tab you use it on, only when you press its button",
+      ],
+      tech: [
+        "JavaScript",
+        "Chrome extensions (Manifest V3)",
+        "Chrome scripting API",
+        "Shadow DOM",
+        "Office Open XML",
+        "Vitest",
+        "Playwright",
+      ],
+    },
   },
   {
     slug: "wordpress-plugin",

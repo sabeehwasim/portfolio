@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ProjectOverview } from "@/components/project/ProjectOverview";
+import { InstallExtension } from "@/features/extension/components/InstallExtension";
+import { deploymentEnv } from "@/lib/env";
+import { findProject } from "@/lib/projects";
+
+export const metadata: Metadata = {
+  title: "Chrome extension",
+  description:
+    "A Chrome extension that copies any table on a web page into Excel, Google Sheets or a CSV file, and sends nothing anywhere.",
+};
+
+/** The Chrome extension's overview: the write-up, the demo video, and how to install it from the download. */
+export default function ChromeExtensionOverviewPage() {
+  const project = findProject("chrome-extension", deploymentEnv());
+  if (!project) notFound();
+  return (
+    <ProjectOverview project={project}>
+      <InstallExtension />
+    </ProjectOverview>
+  );
+}

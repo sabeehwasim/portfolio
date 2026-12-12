@@ -19,6 +19,7 @@ export function ProjectOverview({
   project,
   action,
   video,
+  children,
 }: {
   project: Project;
   /** Replaces the link to the demo, for a project that has to set something up first, such as a visitor's copy. */
@@ -28,6 +29,8 @@ export function ProjectOverview({
    * 17.4, which can't play WebM. Its poster defaults to the screenshot.
    */
   video?: { webm: string; mp4: string; poster?: string };
+  /** The project's own sections, such as how to install it: after the video and before the write-up. */
+  children?: ReactNode;
 }) {
   const { overview } = project;
 
@@ -79,7 +82,10 @@ export function ProjectOverview({
         )}
 
         {video && (
-          <div className="mt-6 max-w-4xl overflow-hidden rounded-lg bg-surface shadow-[0_10px_30px_rgba(24,33,43,0.14)]">
+          <div
+            id="video"
+            className="mt-6 max-w-4xl scroll-mt-6 overflow-hidden rounded-lg bg-surface shadow-[0_10px_30px_rgba(24,33,43,0.14)]"
+          >
             <video
               controls
               preload="none"
@@ -94,6 +100,8 @@ export function ProjectOverview({
             </video>
           </div>
         )}
+
+        {children}
 
         {overview && (
           <div className="max-w-[72ch]">

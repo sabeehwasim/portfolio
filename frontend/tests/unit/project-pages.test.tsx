@@ -1,5 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { statSync } from "node:fs";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ChromeExtensionOverviewPage from "@/app/(site)/chrome-extension/page";
 import LandingOverviewPage from "@/app/(site)/landing/page";
 import ScraperOverviewPage from "@/app/(site)/scraper/page";
 import TasksOverviewPage from "@/app/(site)/tasks/page";
@@ -101,6 +103,28 @@ describe("ProjectOverview", () => {
     expect(screen.getByLabelText("Video of Full project")).toHaveAttribute("poster", "/media/full/reports.png");
   });
 
+  it("an overview's video box is the #video target", () => {
+    render(<ProjectOverview project={full} video={{ webm: "/media/full/demo.webm", mp4: "/media/full/demo.mp4" }} />);
+    const target = document.getElementById("video");
+    expect(target).not.toBeNull();
+    expect(target).toContainElement(screen.getByLabelText("Video of Full project"));
+  });
+
+  it("a project's own sections come after the video and before the write-up", () => {
+    render(
+      <ProjectOverview project={full} video={{ webm: "/media/full/demo.webm", mp4: "/media/full/demo.mp4" }}>
+        <section aria-labelledby="own">
+          <h2 id="own">Install it</h2>
+        </section>
+      </ProjectOverview>,
+    );
+    const video = screen.getByLabelText("Video of Full project");
+    const own = screen.getByRole("region", { name: "Install it" });
+    const writeUp = screen.getByRole("heading", { name: "The problem" });
+    expect(video.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(own.compareDocumentPosition(writeUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("has no video unless one is given", () => {
     render(<ProjectOverview project={full} />);
     expect(screen.queryByLabelText("Video of Full project")).toBeNull();
@@ -147,5 +171,45 @@ describe("the web scraper's, the landing page's and the task board's overview pa
       [`/media/${slug}/demo.webm`, "video/webm"],
       [`/media/${slug}/demo.mp4`, "video/mp4"],
     ]);
+  });
+});
+
+describe("the Chrome extension's overview page", () => {
+  // The extension is hidden until its media are in, and hidden projects show on previews.
+  beforeEach(() => vi.stubEnv("VERCEL_ENV", "preview"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("the Chrome extension page has the install steps, the Developer mode line, the download with its size and the sample link", () => {
+    render(<ChromeExtensionOverviewPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Chrome extension");
+    expect(screen.getByRole("link", { name: "Watch the demo" })).toHaveAttribute("href", "/chrome-extension#video");
+
+    const install = screen.getByRole("region", { name: "Install it" });
+    const kilobytes = Math.ceil(statSync("public/downloads/table-export.zip").size / 1024);
+    const download = within(install).getByRole("link", { name: `Download Table Export (${kilobytes} KB)` });
+    expect(download).toHaveAttribute("href", "/downloads/table-export.zip");
+    expect(download).toHaveAttribute("download");
+    expect(within(install).getAllByRole("listitem").map((step) => step.textContent)).toEqual([
+      "Unzip the file.",
+      "In Chrome, open chrome://extensions.",
+      "Turn on Developer mode, at the top right.",
+      "Choose Load unpacked and pick the table-export folder.",
+      "Pin Table Export from the puzzle-piece menu, so its button stays in the toolbar.",
+    ]);
+    expect(
+      within(install).getByText("Keep Developer mode on: Chrome turns unpacked extensions off without it."),
+    ).toBeInTheDocument();
+    expect(
+      within(install).getByText("It reads a page only when you press its button, and sends nothing anywhere."),
+    ).toBeInTheDocument();
+    expect(within(install).getByRole("link", { name: "Try it on a sample price list" })).toHaveAttribute(
+      "href",
+      "/chrome-extension/sample",
+    );
+  });
+
+  it("isn't found in production while the extension is hidden", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(ChromeExtensionOverviewPage).toThrow(expect.objectContaining({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" }));
   });
 });
