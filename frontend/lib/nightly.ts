@@ -3,6 +3,7 @@ import { lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { rateLimits } from "@/db/schema";
 import { purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
+import { purgeOldLandingSignups } from "@/features/landing/store";
 
 /** A cleanup step run once a night. Returns how many rows it removed. */
 export type NightlyJob = { name: string; run(db: Db, now: Date): Promise<number> };
@@ -25,7 +26,7 @@ export const purgeOldRateLimits: NightlyJob = {
 };
 
 /** Every project's nightly cleanup. Later milestones add their own jobs here. */
-export const NIGHTLY_JOBS: NightlyJob[] = [purgeOldRateLimits, purgeOldDashboardSandboxes];
+export const NIGHTLY_JOBS: NightlyJob[] = [purgeOldRateLimits, purgeOldDashboardSandboxes, purgeOldLandingSignups];
 
 /** Runs the jobs in order. A job that fails is reported and the rest still run. */
 export async function runNightlyJobs(db: Db, jobs: NightlyJob[], now: Date): Promise<NightlyResult[]> {

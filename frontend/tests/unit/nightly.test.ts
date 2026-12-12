@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
 import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { products, rateLimits, sandboxes } from "@/db/schema";
+import { landingSignups, products, rateLimits, sandboxes } from "@/db/schema";
 import { createSandbox, purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
+import { purgeOldLandingSignups } from "@/features/landing/store";
 import { NIGHTLY_JOBS, type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
 import { createTestDb } from "../helpers/test-db";
 
@@ -87,8 +88,31 @@ describe("with a database", () => {
     expect(await purgeOldDashboardSandboxes.run(db, NOW)).toBe(0);
   });
 
+  it("purges waitlist sign-ups more than a day old", async () => {
+    const signup = (firstName: string, createdAt: Date) => ({
+      firstName,
+      emailKey: firstName,
+      emailMasked: "x•••@example.com",
+      jar: "wide",
+      bakes: "weekly",
+      createdAt,
+    });
+    await db
+      .insert(landingSignups)
+      .values([signup("old", new Date(NOW.getTime() - 25 * HOUR)), signup("recent", new Date(NOW.getTime() - HOUR))]);
+    expect(purgeOldLandingSignups.name).toBe("purge-landing-signups");
+    expect(await purgeOldLandingSignups.run(db, NOW)).toBe(1);
+    expect(await db.select({ firstName: landingSignups.firstName }).from(landingSignups)).toEqual([
+      { firstName: "recent" },
+    ]);
+  });
+
   it("runs every project's cleanup each night", () => {
-    expect(NIGHTLY_JOBS.map((job) => job.name)).toEqual(["purge-old-rate-limits", "purge-old-dashboard-sandboxes"]);
+    expect(NIGHTLY_JOBS.map((job) => job.name)).toEqual([
+      "purge-old-rate-limits",
+      "purge-old-dashboard-sandboxes",
+      "purge-landing-signups",
+    ]);
   });
 });
 

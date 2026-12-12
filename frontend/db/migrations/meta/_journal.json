@@ -15,6 +15,13 @@
       "when": 1797007025116,
       "tag": "0001_clean_jubilee",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797071391721,
+      "tag": "0002_skinny_human_fly",
+      "breakpoints": true
     }
   ]
 }
