@@ -4,6 +4,16 @@ on:
   push:
   pull_request:
 
+# Read-only: the jobs only check the code out.
+permissions:
+  contents: read
+
+# One run per branch: a pull request's run and its branch's push run share a group, and a newer push
+# replaces a run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     runs-on: ubuntu-latest

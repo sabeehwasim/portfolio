@@ -10,7 +10,8 @@ export const LOCAL_URL = "http://localhost:3100";
 export const localServer = {
   command: "npm run start -- -p 3100",
   url: LOCAL_URL,
-  reuseExistingServer: !process.env.CI,
+  // Always a fresh server, so a run never tests an old build left running.
+  reuseExistingServer: false,
   timeout: 120_000,
   // A throwaway in-memory database and test-only secrets: local and CI runs never touch Neon.
   env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret", CRON_SECRET: "e2e-cron-secret" },
@@ -21,7 +22,8 @@ export const pythonServer = {
   command: "uv run --extra dev uvicorn app.main:app --host 127.0.0.1 --port 8100",
   cwd: "../backend",
   url: "http://127.0.0.1:8100/api/py/health",
-  reuseExistingServer: !process.env.CI,
+  // Always a fresh server, so a run never tests an old build left running.
+  reuseExistingServer: false,
   timeout: 120_000,
   env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret" },
 };
