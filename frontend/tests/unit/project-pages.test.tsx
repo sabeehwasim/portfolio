@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import LandingOverviewPage from "@/app/(site)/landing/page";
+import TasksOverviewPage from "@/app/(site)/tasks/page";
 import { DemoBar } from "@/components/project/DemoBar";
 import { ProjectOverview } from "@/components/project/ProjectOverview";
 import { codeUrl } from "@/lib/projects";
@@ -125,5 +127,23 @@ describe("DemoBar", () => {
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/");
     expect(screen.getByText(SITE.demoNote)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View code" })).toHaveAttribute("href", codeUrl(full));
+  });
+});
+
+describe("the landing page's and the task board's overview pages", () => {
+  it.each([
+    { slug: "landing", Page: LandingOverviewPage, title: "Landing page", action: "View the page" },
+    { slug: "tasks", Page: TasksOverviewPage, title: "Task board", action: "Open the board" },
+  ])("/$slug shows its title, its demo link and its video as WebM and then MP4", ({ slug, Page, title, action }) => {
+    render(<Page />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(screen.getByRole("link", { name: action })).toHaveAttribute("href", `/${slug}/demo`);
+    expect(screen.getByRole("img", { name: `Screenshot of ${title}` })).toBeInTheDocument();
+    const video = screen.getByLabelText(`Video of ${title}`);
+    const sources = [...video.querySelectorAll("source")].map((source) => [source.getAttribute("src"), source.type]);
+    expect(sources).toEqual([
+      [`/media/${slug}/demo.webm`, "video/webm"],
+      [`/media/${slug}/demo.mp4`, "video/mp4"],
+    ]);
   });
 });

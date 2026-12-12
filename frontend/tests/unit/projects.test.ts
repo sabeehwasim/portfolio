@@ -65,8 +65,13 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard and the invoice converter live and keeps the rest hidden until their milestones ship", () => {
-    expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual(["dashboard", "invoices"]);
+  it("makes the dashboard, the invoice converter, the landing page and the task board live, and keeps the rest hidden until their milestones ship", () => {
+    expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual([
+      "dashboard",
+      "invoices",
+      "landing",
+      "tasks",
+    ]);
   });
 
   it("gives the dashboard its screenshot and write-up", () => {
@@ -118,6 +123,80 @@ describe("the project registry", () => {
       "Next.js",
       "TypeScript",
       "pytest",
+      "Playwright",
+    ]);
+  });
+});
+
+describe("the smaller tools that are live", () => {
+  it("gives the landing page its screenshot and write-up", () => {
+    const landing = PROJECTS.find((p) => p.slug === "landing")!;
+    expect(landing.summary).toBe("A product launch page with a live forecast and a waitlist form.");
+    expect(landing.tech).toEqual(["Next.js", "SVG", "PostgreSQL"]);
+    expect(landing.actionLabel).toBe("View the page");
+    expect(landing.codePath).toBe("frontend/features/landing");
+    expect(existsSync(join("..", landing.codePath))).toBe(true);
+    expect(landing.screenshot).toBe("/media/landing/hero.png");
+    expect(existsSync(join("public", landing.screenshot!))).toBe(true);
+    expect(landing.overview?.problem).toBe(
+      "A small company is about to launch its first product and needs one page that explains it quickly and gathers a waitlist. A template looks like every other launch, and a fussy form loses people at the last step.",
+    );
+    expect(landing.overview?.built).toBe(
+      "A launch page for Leavenly, a fictional jar lid that tells home bakers when their sourdough starter peaks. The hero is a live forecast drawn in SVG, and the waitlist form is checked in the browser and again on the server before a sign-up is saved.",
+    );
+    expect(landing.overview?.features).toEqual([
+      "A live forecast drawn in SVG: change the kitchen temperature or the feed, and the jar, the curve and the timing follow",
+      "One short animation as the page loads, and none for visitors who ask for reduced motion",
+      "A form that checks each field as you leave it, says how to fix each mistake and keeps what you typed",
+      "The same checks again on the server, an hourly limit per network and a hidden field that catches bots",
+      "Never stores the email address itself, never says whether one is already on the list, and deletes sign-ups after a day",
+      "The form still works without JavaScript, and the page fits a small phone without sideways scrolling",
+    ]);
+    expect(landing.overview?.tech).toEqual([
+      "Next.js",
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "SVG",
+      "PostgreSQL",
+      "Drizzle ORM",
+      "Zod",
+      "Vitest",
+      "Playwright",
+    ]);
+  });
+
+  it("gives the task board its screenshot and write-up", () => {
+    const tasks = PROJECTS.find((p) => p.slug === "tasks")!;
+    expect(tasks.summary).toBe("A drag-and-drop team board that saves in your browser.");
+    expect(tasks.tech).toEqual(["React", "dnd kit"]);
+    expect(tasks.actionLabel).toBe("Open the board");
+    expect(tasks.codePath).toBe("frontend/features/tasks");
+    expect(existsSync(join("..", tasks.codePath))).toBe(true);
+    expect(tasks.screenshot).toBe("/media/tasks/board.png");
+    expect(existsSync(join("public", tasks.screenshot!))).toBe(true);
+    expect(tasks.overview?.problem).toBe(
+      "A small team keeps its jobs on sticky notes and in a group chat. Things slip, nobody's sure who has what, and last week's plan is lost somewhere up the chat.",
+    );
+    expect(tasks.overview?.built).toBe(
+      "A team board for Dotwell, the online shop from the dashboard demo. Cards and columns move with a mouse, a finger or the keyboard, and cards can be edited, filtered and deleted with undo. The board saves in the browser, so it's still there tomorrow.",
+    );
+    expect(tasks.overview?.features).toEqual([
+      "Drag cards and columns with a mouse or a finger; on a phone, a short press starts the drag so the page still scrolls",
+      "Every move works from the keyboard too, and screen readers hear each step in plain words",
+      "Cards with a title, notes, label, person and due date, edited in one dialog that can also move them",
+      "Search plus label, person and due-date filters, with dragging still working while filtered",
+      "Undo after deleting a card or a column, and a reset back to the sample board",
+      "Saves after every change, keeps other open tabs in step, and falls back to the sample board if the saved one can't be read",
+    ]);
+    expect(tasks.overview?.tech).toEqual([
+      "React",
+      "TypeScript",
+      "dnd kit",
+      "Zod",
+      "Next.js",
+      "Tailwind CSS",
+      "Vitest",
       "Playwright",
     ]);
   });
