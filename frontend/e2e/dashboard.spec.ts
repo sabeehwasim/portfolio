@@ -228,6 +228,30 @@ test("export without a copy goes to the start card", async ({ page }) => {
   expect(response.headers().location).toMatch(/\/dashboard\/demo$/);
 });
 
+test("an export after the copy has gone shows the expired notice on the page", async ({ page }) => {
+  test.skip(!!process.env.BASE_URL, "uses one of the ten starts an hour, and works the same on any server");
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  let downloads = 0;
+  page.on("download", () => (downloads += 1));
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+  await page.getByRole("link", { name: "All orders" }).click();
+  const heading = page.getByRole("heading", { level: 1, name: "Orders" });
+  await expect(heading).toBeVisible();
+
+  // The copy's cookie goes mid-visit; the export finds no copy, and the page says so where it is.
+  await page.context().clearCookies();
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: EXPIRED_TITLE })).toBeVisible();
+  await expect(heading).toBeVisible();
+  expect(downloads).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test("the demo bar's links show a focus outline that stands out on the dark bar", async ({ page }) => {
   await page.goto("/dashboard/demo");
   for (const name of ["Back to portfolio", "View code"]) {
