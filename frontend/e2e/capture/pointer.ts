@@ -3,7 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * Playwright's recordings have no pointer, so each demo video draws one: an arrow that follows the mouse, and a ring
  * that spreads from each click. It runs in the page (`context.addInitScript(drawPointer)`), so it can't use anything
- * from outside its own body.
+ * from outside its own body. Both stay last in the page at the highest z-index, so they're drawn over anything else
+ * that high, such as an extension's panel added to the page after them.
  */
 export function drawPointer() {
   let x = -40;
@@ -34,8 +35,8 @@ export function drawPointer() {
         arrow.id = "capture-pointer";
         arrow.append(svg);
         Object.assign(arrow.style, { position: "fixed", left: "0", top: "0", zIndex: "2147483647", pointerEvents: "none" });
-        document.body.append(arrow);
       }
+      if (document.documentElement.lastElementChild !== arrow) document.documentElement.append(arrow);
       arrow.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
     },
     true,
@@ -53,10 +54,13 @@ export function drawPointer() {
         borderRadius: "50%",
         border: "3px solid rgb(17 20 24 / 0.55)",
         boxShadow: "0 0 0 2px rgb(255 255 255 / 0.7)",
-        zIndex: "2147483646",
+        zIndex: "2147483647",
         pointerEvents: "none",
       });
-      document.body.append(ring);
+      // Under the arrow, over everything else.
+      const arrow = document.getElementById("capture-pointer");
+      document.documentElement.append(ring);
+      if (arrow) document.documentElement.append(arrow);
       const spread = ring.animate(
         [
           { transform: "scale(0.3)", opacity: 0.8 },

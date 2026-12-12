@@ -67,7 +67,7 @@ export function ProjectOverview({
               <span className="size-2 rounded-full bg-[#c3ccd6]" />
               <span className="size-2 rounded-full bg-[#c3ccd6]" />
               <span className="size-2 rounded-full bg-[#c3ccd6]" />
-              <span className="ml-2">{project.demoHref}</span>
+              <span className="ml-2">{project.screenshotAddress ?? project.demoHref}</span>
             </span>
             <Image
               src={project.screenshot}

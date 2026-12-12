@@ -62,6 +62,15 @@ describe("ProjectOverview", () => {
     expect(screen.getByRole("img", { name: "Screenshot of Full project" })).toBeInTheDocument();
   });
 
+  it("heads the screenshot with the demo's address, or the screenshot's own when it's of another page", () => {
+    const { unmount } = render(<ProjectOverview project={full} />);
+    expect(screen.getByText("/full/demo")).toBeInTheDocument();
+    unmount();
+    render(<ProjectOverview project={{ ...full, demoHref: "/full#video", screenshotAddress: "/full/sample" }} />);
+    expect(screen.getByText("/full/sample")).toBeInTheDocument();
+    expect(screen.queryByText("/full#video")).toBeNull();
+  });
+
   it("leaves out the write-up until it exists, keeping the essentials", () => {
     render(<ProjectOverview project={bare} />);
     for (const name of ["The problem", "What I built", "Key features", "Tech used"]) {
@@ -175,8 +184,7 @@ describe("the web scraper's, the landing page's and the task board's overview pa
 });
 
 describe("the Chrome extension's overview page", () => {
-  // The extension is hidden until its media are in, and hidden projects show on previews.
-  beforeEach(() => vi.stubEnv("VERCEL_ENV", "preview"));
+  beforeEach(() => vi.stubEnv("VERCEL_ENV", "production"));
   afterEach(() => vi.unstubAllEnvs());
 
   it("the Chrome extension page has the install steps, the Developer mode line, the download with its size and the sample link", () => {
@@ -208,8 +216,21 @@ describe("the Chrome extension's overview page", () => {
     );
   });
 
-  it("isn't found in production while the extension is hidden", () => {
-    vi.stubEnv("VERCEL_ENV", "production");
-    expect(ChromeExtensionOverviewPage).toThrow(expect.objectContaining({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" }));
+  it("shows the panel as its cover, then the video with picking on the page as its poster, as WebM and then MP4", () => {
+    render(<ChromeExtensionOverviewPage />);
+    expect(screen.getByRole("img", { name: "Screenshot of Chrome extension" })).toHaveAttribute(
+      "src",
+      expect.stringContaining("panel.png"),
+    );
+    // The cover is of the sample page, not of the video the demo link points at.
+    expect(screen.getByText("/chrome-extension/sample")).toBeInTheDocument();
+    const video = screen.getByLabelText("Video of Chrome extension");
+    expect(video).toHaveAttribute("poster", "/media/chrome-extension/pick.png");
+    const sources = [...video.querySelectorAll("source")].map((source) => [source.getAttribute("src"), source.type]);
+    expect(sources).toEqual([
+      ["/media/chrome-extension/demo.webm", "video/webm"],
+      ["/media/chrome-extension/demo.mp4", "video/mp4"],
+    ]);
+    expect(document.getElementById("video")).toContainElement(video);
   });
 });

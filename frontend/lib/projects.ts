@@ -18,6 +18,11 @@ export type Project = {
   problem?: string;
   /** Public path of the project's main screenshot, e.g. `/media/dashboard/hero.png`. */
   screenshot?: string;
+  /**
+   * The address in the screenshot's window bar when the screenshot is of another page than `demoHref`, such as a
+   * sample page the project runs on.
+   */
+  screenshotAddress?: string;
   /** Folder in the repository that holds the project's code. */
   codePath: string;
   /**
@@ -240,11 +245,13 @@ export const PROJECTS: Project[] = [
     slug: "chrome-extension",
     title: "Chrome extension",
     group: "small",
-    status: "hidden",
+    status: "live",
     summary: "Copies any table on a web page into Excel or Google Sheets.",
     tech: ["JavaScript", "Chrome APIs"],
     actionLabel: "Watch the demo",
     demoHref: "/chrome-extension#video",
+    screenshot: "/media/chrome-extension/panel.png",
+    screenshotAddress: "/chrome-extension/sample",
     codePath: "extensions/chrome",
     overview: {
       problem:

@@ -65,13 +65,14 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard, the invoice converter, the web scraper, the landing page and the task board live, and keeps the rest hidden until their milestones ship", () => {
+  it("makes the dashboard, the invoice converter, the web scraper, the landing page, the task board and the Chrome extension live, and keeps the rest hidden until their milestones ship", () => {
     expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual([
       "dashboard",
       "invoices",
       "scraper",
       "landing",
       "tasks",
+      "chrome-extension",
     ]);
   });
 
@@ -243,9 +244,12 @@ describe("the smaller tools that are live", () => {
 });
 
 describe("the Chrome extension", () => {
-  it("describes Table Export, and stays hidden until its screenshots and video are in", () => {
+  it("describes Table Export, with the panel as its cover picture", () => {
     const extension = PROJECTS.find((p) => p.slug === "chrome-extension")!;
-    expect(extension.status).toBe("hidden");
+    expect(extension.status).toBe("live");
+    expect(extension.screenshot).toBe("/media/chrome-extension/panel.png");
+    expect(extension.screenshotAddress).toBe("/chrome-extension/sample");
+    expect(existsSync(join("public", extension.screenshot!))).toBe(true);
     expect(extension.title).toBe("Chrome extension");
     expect(extension.summary).toBe("Copies any table on a web page into Excel or Google Sheets.");
     expect(extension.tech).toEqual(["JavaScript", "Chrome APIs"]);
