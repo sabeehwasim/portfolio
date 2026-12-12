@@ -158,6 +158,62 @@ test("a filtered board still takes drags, and hidden cards keep their places", a
   ]);
 });
 
+test("a filtered column reorders among its showing cards, and hidden cards keep their places", async ({ page }) => {
+  await openBoard(page);
+  await page.getByLabel("Due").selectOption({ label: "Due in the next 7 days" });
+  await expect(titles(page, "To do")).toHaveText([
+    "Reorder kraft mailers from Northbeam",
+    "Photograph the spring notebooks",
+    SIZE_CHART,
+  ]);
+  // Fernhill's enquiry is overdue, so it's hidden between the second and third showing cards.
+  const target = await card(page, "Reorder kraft mailers from Northbeam").boundingBox();
+  if (!target) throw new Error("No Reorder card");
+  await drag(page, card(page, SIZE_CHART), { x: target.x + target.width / 2, y: target.y + target.height / 4 });
+  await expect(titles(page, "To do")).toHaveText([
+    SIZE_CHART,
+    "Reorder kraft mailers from Northbeam",
+    "Photograph the spring notebooks",
+  ]);
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(titles(page, "To do")).toHaveText([
+    SIZE_CHART,
+    "Reorder kraft mailers from Northbeam",
+    "Photograph the spring notebooks",
+    "Answer Fernhill Books' wholesale enquiry",
+  ]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a long press picks a card up, and dragging moves it", async ({ page }) => {
+    await openBoard(page);
+    const box = await card(page, SIZE_CHART).boundingBox();
+    if (!box) throw new Error("No card");
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const to = await belowCards(page, "Doing");
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+
+    await touch("touchStart", [from]);
+    // The board waits 200 ms before a touch picks a card up, so a quick swipe still scrolls the page.
+    await page.waitForTimeout(300);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", [{ x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 }]);
+    }
+    await touch("touchEnd", []);
+    await expect(titles(page, "Doing")).toHaveText([
+      "Write descriptions for the A5 planners",
+      "Count stock before the holiday rush",
+      SIZE_CHART,
+    ]);
+    await expect(liveRegion(page)).toHaveText(`Dropped ${SIZE_CHART} in Doing, position 3 of 3.`);
+  });
+});
+
 test("the board survives a reload", async ({ page }) => {
   await openBoard(page);
   const ideas = column(page, "Ideas");
