@@ -27,7 +27,7 @@ import {
 } from "../signup";
 import { BUTTON } from "./styles";
 
-const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted within a day.";
+const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted every night.";
 const CLOSED = "The waitlist isn't taking sign-ups right now. Try again later.";
 const FIELD_ORDER: FieldName[] = ["firstName", "email", "jar", "bakes", "note"];
 const IDLE: WaitlistState = { status: "idle" };

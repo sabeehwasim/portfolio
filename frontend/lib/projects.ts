@@ -128,7 +128,7 @@ export const PROJECTS: Project[] = [
         "One short animation as the page loads, and none for visitors who ask for reduced motion",
         "A form that checks each field as you leave it, says how to fix each mistake and keeps what you typed",
         "The same checks again on the server, an hourly limit per network and a hidden field that catches bots",
-        "Never stores the email address itself, never says whether one is already on the list, and deletes sign-ups after a day",
+        "Never stores the email address itself, never says whether one is already on the list, and deletes sign-ups every night",
         "The form still works without JavaScript, and the page fits a small phone without sideways scrolling",
       ],
       tech: [

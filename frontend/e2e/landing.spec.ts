@@ -59,7 +59,7 @@ test("the waitlist catches mistakes, then saves", async ({ page }) => {
   const confirmation = page.getByRole("heading", { name: "You're on the list, Maya." });
   await expect(confirmation).toBeVisible();
   await expect(confirmation).toBeFocused();
-  await expect(page.getByText("This is a demo: no email is sent, and sign-ups are deleted within a day.")).toBeVisible();
+  await expect(page.getByText("This is a demo: no email is sent, and sign-ups are deleted every night.")).toBeVisible();
 });
 
 test("a second sign-up with the same email in the same browser is already on the list", async ({ page }) => {

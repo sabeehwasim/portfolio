@@ -12,7 +12,7 @@ const SAVED: WaitlistState = {
   again: false,
   receipt: { firstName: "Maya", emailMasked: "m•••@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" },
 };
-const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted within a day.";
+const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted every night.";
 const SENT = { firstName: "Maya", email: "maya@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" };
 
 async function fillIn(user: UserEvent) {

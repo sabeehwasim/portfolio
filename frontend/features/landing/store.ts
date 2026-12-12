@@ -1,4 +1,4 @@
-import { count, lt } from "drizzle-orm";
+import { count } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { landingSignups } from "@/db/schema";
 import type { NightlyJob } from "@/lib/nightly";
@@ -6,8 +6,6 @@ import { type SignupInput, maskEmail } from "./signup";
 
 /** Sign-ups the demo's table holds at most, so a flood from many networks still can't fill the database. */
 export const WAITLIST_CAPACITY = 2_000;
-
-const DAY_MS = 24 * 3600 * 1000;
 
 export type SaveResult = { status: "saved" } | { status: "exists" } | { status: "full" };
 
@@ -34,14 +32,11 @@ export async function saveSignup(db: Db, input: SignupInput, key: string): Promi
   return saved.length > 0 ? { status: "saved" } : { status: "exists" };
 }
 
-export const purgeOldLandingSignups: NightlyJob = {
+/** Every sign-up goes each night, however recent: the demo keeps nothing past the next nightly run. */
+export const purgeLandingSignups: NightlyJob = {
   name: "purge-landing-signups",
-  async run(db, now) {
-    const cutoff = new Date(now.getTime() - DAY_MS);
-    const removed = await db
-      .delete(landingSignups)
-      .where(lt(landingSignups.createdAt, cutoff))
-      .returning({ id: landingSignups.id });
+  async run(db) {
+    const removed = await db.delete(landingSignups).returning({ id: landingSignups.id });
     return removed.length;
   },
 };
