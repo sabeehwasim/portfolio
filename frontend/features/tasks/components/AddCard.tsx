@@ -18,7 +18,8 @@ function PlusIcon() {
 
 /**
  * A button that opens a one-line form. Enter adds and keeps the form open, empty, for the next one; Escape or
- * Cancel closes it and puts focus back on the button. When the board is full the button is unavailable, with the
+ * Cancel closes it and puts focus back on the button. `onAdd` may answer with a note to show under the field, such as
+ * a card the filters hide; typing again clears it. When the board is full the button is unavailable, with the
  * reason shown under it. In a column the form stacks under the button's place; in the toolbar it sits in a row,
  * labelled like the filters beside it.
  */
@@ -42,11 +43,12 @@ function Adder({
   maxLength: number;
   submitLabel: string;
   fullReason: string | null;
-  onAdd: (title: string) => boolean;
+  onAdd: (title: string) => boolean | string;
   dataAttributes?: Record<string, string>;
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
@@ -56,6 +58,7 @@ function Adder({
     flushSync(() => {
       setOpen(false);
       setValue("");
+      setNote(null);
     });
     button.current?.focus();
   }
@@ -107,7 +110,11 @@ function Adder({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (onAdd(value)) setValue("");
+        const added = onAdd(value);
+        if (added) {
+          setValue("");
+          setNote(typeof added === "string" ? added : null);
+        }
         input.current?.focus();
       }}
       onKeyDown={(event) => {
@@ -128,17 +135,32 @@ function Adder({
           autoComplete="off"
           value={value}
           maxLength={maxLength}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setNote(null);
+          }}
           className={`rounded-lg border border-dw-line bg-dw-surface px-3 text-base sm:text-[14px] ${inToolbar ? "h-9 w-48" : "w-full py-2 shadow-[0_1px_2px_rgb(17_20_24/0.06)]"}`}
         />
         {buttons}
       </div>
+      {/* Always in the page, so screen readers hear a note as it arrives; it takes no room while empty. */}
+      <p role="status" className={`text-[12px] text-dw-muted empty:p-0 ${inToolbar ? "pt-1" : "px-2 pt-1.5"}`}>
+        {note}
+      </p>
     </form>
   );
 }
 
 /** "Add a card" at the foot of a column. */
-export function AddCard({ columnId, full, onAdd }: { columnId: string; full: boolean; onAdd: (title: string) => boolean }) {
+export function AddCard({
+  columnId,
+  full,
+  onAdd,
+}: {
+  columnId: string;
+  full: boolean;
+  onAdd: (title: string) => boolean | string;
+}) {
   return (
     <Adder
       opener={

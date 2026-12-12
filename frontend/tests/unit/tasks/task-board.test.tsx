@@ -52,6 +52,24 @@ describe("the team board", () => {
     expect(within(todo).getByRole("textbox", { name: "Card title" })).toHaveValue("");
   });
 
+  it("says when the filters hide a card it has just added", async () => {
+    const user = await renderBoard();
+    await user.selectOptions(screen.getByLabelText("Person"), "Priya Nair");
+    const todo = columnRegion("To do");
+    await user.click(within(todo).getByRole("button", { name: "Add a card" }));
+    const field = within(todo).getByRole("textbox", { name: "Card title" });
+    await user.type(field, "Order gift tags{Enter}");
+    expect(within(todo).getByRole("status")).toHaveTextContent("Added. The filters hide it.");
+    expect(screen.getByText("Showing 3 of 13 cards")).toBeInTheDocument();
+    // Typing the next one clears the note, and a card the filters show gets none.
+    await user.type(field, "M");
+    expect(within(todo).getByRole("status")).toHaveTextContent("");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await user.type(field, "ore tags{Enter}");
+    expect(titlesIn("To do").at(-1)).toBe("More tags");
+    expect(within(todo).getByRole("status")).toHaveTextContent("");
+  });
+
   it("filters and says how many cards show", async () => {
     const user = await renderBoard();
     await user.selectOptions(screen.getByLabelText("Person"), "Priya Nair");

@@ -94,7 +94,7 @@ export function BoardColumn({
   dragging: Dragging;
   full: boolean;
   onOpen: (cardId: string) => void;
-  onAdd: (title: string) => boolean;
+  onAdd: (title: string) => boolean | string;
   onRename: (title: string) => void;
   onMenu: (action: Exclude<ColumnAction, "rename">) => void;
 }) {

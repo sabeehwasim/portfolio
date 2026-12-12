@@ -433,7 +433,10 @@ function BoardView({ b, board }: { b: BoardApi; board: Board }) {
                 dragging={dragging?.kind ?? null}
                 full={full}
                 onOpen={openCard}
-                onAdd={(title) => b.add(column.id, title)}
+                onAdd={(title) => {
+                  const added = b.add(column.id, title);
+                  return added && (added.shown || "Added. The filters hide it.");
+                }}
                 onRename={(title) => b.renameColumn(column.id, title)}
                 onMenu={(action) => columnAction(column, index, action)}
               />

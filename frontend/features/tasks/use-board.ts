@@ -126,7 +126,12 @@ function createBoardStore() {
     move: (cardId: string, toColumnId: string, beforeCardId: string | null) =>
       commit(rules.moveCard(read().board, cardId, toColumnId, beforeCardId)),
     moveColumn: (columnId: string, toIndex: number) => commit(rules.moveColumn(read().board, columnId, toIndex)),
-    add: (columnId: string, title: string) => commit(rules.addCard(read().board, columnId, title, newId)),
+    /** Adds a card at the foot of a column, and gives back its id; null when nothing was added. */
+    add(columnId: string, title: string): string | null {
+      let made: string | null = null;
+      const board = rules.addCard(read().board, columnId, title, () => (made = newId()));
+      return commit(board) ? made : null;
+    },
     update: (cardId: string, changes: CardChanges, toColumnId?: string) =>
       commit(rules.updateCard(read().board, cardId, changes, toColumnId)),
     remove(cardId: string) {
@@ -202,7 +207,13 @@ export function useBoard() {
     setFilters,
     move: store.move,
     moveColumn: store.moveColumn,
-    add: store.add,
+    /** Adds a card at the foot of a column: false when nothing was added, else whether the filters show it. */
+    add(columnId: string, title: string): false | { shown: boolean } {
+      const id = store.add(columnId, title);
+      if (id === null) return false;
+      const { board, today } = store.read();
+      return { shown: rules.cardMatches(board.cards[id], filters, today) };
+    },
     update: store.update,
     remove: store.remove,
     addColumn: store.addColumn,
