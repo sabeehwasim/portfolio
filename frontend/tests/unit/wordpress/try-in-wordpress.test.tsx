@@ -17,7 +17,7 @@ describe("Try it in WordPress", () => {
     expect(section).toHaveAttribute("id", "try");
     expect(
       within(section).getByText(
-        "A real WordPress site with the plugin installed starts in your browser. It downloads about 15 MB, and anything you change stays on your device.",
+        "A real WordPress site with the plugin installed starts in your browser. It downloads about 40 MB, and anything you change stays on your device.",
       ),
     ).toBeInTheDocument();
     expect(section.querySelector("iframe")).toBeNull();

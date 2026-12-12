@@ -31,7 +31,7 @@ export function TryInWordPress({
           Try it in WordPress
         </h2>
         <p className="mt-2 leading-relaxed text-ink/85">
-          A real WordPress site with the plugin installed starts in your browser. It downloads about 15 MB, and
+          A real WordPress site with the plugin installed starts in your browser. It downloads about 40 MB, and
           anything you change stays on your device.
         </p>
         {!started && (
