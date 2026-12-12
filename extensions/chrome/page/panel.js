@@ -476,7 +476,8 @@
     shadow.addEventListener("keydown", (event) => {
       if (/** @type {KeyboardEvent} */ (event).key === "Escape") closePanel();
     });
-    // Keys pressed in the panel are the panel's: the page's own shortcuts, its Esc among them, don't see them.
+    // Keys pressed in the panel are the panel's: the page's own shortcuts, its Esc among them, don't see them. A page
+    // listening in the capture phase on window or document still does, before this; nothing added later can stop it.
     for (const type of ["keydown", "keypress", "keyup"]) shadow.addEventListener(type, (event) => event.stopPropagation());
 
     state = {

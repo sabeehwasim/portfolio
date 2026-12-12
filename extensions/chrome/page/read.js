@@ -201,7 +201,8 @@
 
   /**
    * Names and file names for the tables found, in order. One another table already has gets a number, so two tables
-   * under one heading become "Prices" and "Prices (2)", saved as prices and prices-2.
+   * under one heading become "Prices" and "Prices (2)", saved as prices and prices-2. The name and the file take the
+   * same number, the first both are free with; a file name no other table has keeps no number.
    * @param {HTMLTableElement[]} tables
    * @returns {TableNaming[]}
    */
@@ -211,13 +212,15 @@
     return tables.map((table, i) => {
       const name = tableName(table, i + 1);
       const file = fileName(name, i + 1);
-      let numberedName = name;
-      let numberedFile = file;
-      for (let n = 2; names.has(numberedName.toLowerCase()); n++) numberedName = `${name} (${n})`;
-      for (let n = 2; files.has(numberedFile); n++) numberedFile = `${file}-${n}`;
-      names.add(numberedName.toLowerCase());
-      files.add(numberedFile);
-      return { name: numberedName, fileName: numberedFile };
+      const fileTaken = files.has(file);
+      for (let n = 1; ; n++) {
+        const numberedName = n === 1 ? name : `${name} (${n})`;
+        const numberedFile = n === 1 || !fileTaken ? file : `${file}-${n}`;
+        if (names.has(numberedName.toLowerCase()) || files.has(numberedFile)) continue;
+        names.add(numberedName.toLowerCase());
+        files.add(numberedFile);
+        return { name: numberedName, fileName: numberedFile };
+      }
     });
   }
 

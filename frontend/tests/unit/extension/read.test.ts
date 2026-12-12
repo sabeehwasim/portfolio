@@ -110,6 +110,18 @@ describe("naming tables", () => {
     ]);
     expect(read.readTable(tables[1], 2, names[1])).toMatchObject({ name: "Prices (2)", fileName: "prices-2" });
   });
+
+  it("a numbered table's name and file share one number, even when a file name has it already", () => {
+    document.body.innerHTML = `
+      <table id="a"><caption>Prices 2</caption>${square}</table>
+      <table id="b"><caption>Prices</caption>${square}</table>
+      <table id="c"><caption>Prices</caption>${square}</table>`;
+    expect(read.nameTables(["a", "b", "c"].map(table))).toEqual([
+      { name: "Prices 2", fileName: "prices-2" },
+      { name: "Prices", fileName: "prices" },
+      { name: "Prices (3)", fileName: "prices-3" },
+    ]);
+  });
 });
 
 describe("reading a table", () => {
