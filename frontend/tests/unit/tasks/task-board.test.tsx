@@ -1,0 +1,177 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { BOARD_LIMITS, addCard, countCards, deleteCard, seedBoard } from "@/features/tasks/board";
+import { TaskBoard } from "@/features/tasks/components/TaskBoard";
+import { STORAGE_KEY } from "@/features/tasks/storage";
+import { columnRegion, counter, fakeDialogs, localDate, stored, titlesIn } from "./helpers";
+
+beforeAll(fakeDialogs);
+beforeEach(() => localStorage.clear());
+
+const SIZE_CHART = "Fix the size chart link";
+
+async function renderBoard() {
+  const user = userEvent.setup();
+  render(<TaskBoard />);
+  await screen.findByRole("region", { name: "To do" });
+  return user;
+}
+
+describe("the team board", () => {
+  it("shows the sample board after loading", async () => {
+    await renderBoard();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Ideas",
+      "To do",
+      "Doing",
+      "Done",
+    ]);
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.queryByText(/Showing \d+ of \d+ cards/)).not.toBeInTheDocument();
+    expect(titlesIn("To do").at(-1)).toBe(SIZE_CHART);
+    // The first visit keeps its sample board, so the due dates stay put next time.
+    expect(countCards(stored())).toBe(12);
+  });
+
+  it("shows a board saved earlier", async () => {
+    const board = seedBoard(localDate(), counter());
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(addCard(board, board.columns[0].id, "Gift cards", () => "gift")));
+    await renderBoard();
+    expect(titlesIn("Ideas").at(-1)).toBe("Gift cards");
+  });
+
+  it("adds a card with Enter", async () => {
+    const user = await renderBoard();
+    const todo = columnRegion("To do");
+    await user.click(within(todo).getByRole("button", { name: "Add a card" }));
+    await user.type(within(todo).getByRole("textbox", { name: "Card title" }), "Order gift tags{Enter}");
+    expect(titlesIn("To do").at(-1)).toBe("Order gift tags");
+    expect(Object.values(stored().cards).map((card) => card.title)).toContain("Order gift tags");
+    // The field stays open, empty, for the next card.
+    expect(within(todo).getByRole("textbox", { name: "Card title" })).toHaveValue("");
+  });
+
+  it("filters and says how many cards show", async () => {
+    const user = await renderBoard();
+    await user.selectOptions(screen.getByLabelText("Person"), "Priya Nair");
+    expect(screen.getByText("Showing 3 of 12 cards")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.queryByText(/Showing \d+ of \d+ cards/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.getByLabelText("Person")).toHaveValue("all");
+  });
+
+  it("a deleted card can be brought back", async () => {
+    const user = await renderBoard();
+    await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
+    await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
+    expect(screen.getByText(`Deleted ‘${SIZE_CHART}’.`)).toBeInTheDocument();
+    expect(titlesIn("To do")).not.toContain(SIZE_CHART);
+    expect(countCards(stored())).toBe(11);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(titlesIn("To do").at(-1)).toBe(SIZE_CHART);
+    expect(countCards(stored())).toBe(12);
+    expect(screen.queryByText(`Deleted ‘${SIZE_CHART}’.`)).not.toBeInTheDocument();
+  });
+
+  it("follows another tab", async () => {
+    await renderBoard();
+    const board = stored();
+    const id = Object.values(board.cards).find((card) => card.title === SIZE_CHART)!.id;
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: STORAGE_KEY, newValue: JSON.stringify(deleteCard(board, id)) }),
+      );
+    });
+    expect(titlesIn("To do")).not.toContain(SIZE_CHART);
+    // Another tab's broken write changes nothing here.
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: "{" }));
+    });
+    expect(screen.getAllByRole("listitem")).toHaveLength(11);
+  });
+
+  it("says when the saved board couldn't be read", async () => {
+    localStorage.setItem(STORAGE_KEY, "{");
+    await renderBoard();
+    expect(screen.getByText("Your saved board couldn't be read, so the sample board is back.")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+  });
+
+  it("reset asks first", async () => {
+    const board = seedBoard(localDate(), counter());
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(deleteCard(board, board.columns[1].cardIds[0])));
+    const user = await renderBoard();
+    expect(screen.getAllByRole("listitem")).toHaveLength(11);
+    await user.click(screen.getByRole("button", { name: "Reset board" }));
+    const confirm = screen.getByRole("dialog", { name: "Bring back the sample board?" });
+    expect(within(confirm).getByText("Your changes will be lost.")).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Reset board" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(countCards(stored())).toBe(12);
+  });
+
+  it("a column with cards asks before it's deleted", async () => {
+    const user = await renderBoard();
+    await user.click(within(columnRegion("To do")).getByRole("button", { name: "Actions for To do" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete column" }));
+    const confirm = screen.getByRole("dialog", { name: "Delete To do and its 4 cards?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete column" }));
+    expect(screen.queryByRole("region", { name: "To do" })).not.toBeInTheDocument();
+    expect(screen.getByText("Deleted ‘To do’.")).toBeInTheDocument();
+    expect(countCards(stored())).toBe(8);
+
+    // An empty column goes at once.
+    await user.click(screen.getByRole("button", { name: "Add a column" }));
+    await user.type(screen.getByRole("textbox", { name: "Column name" }), "Waiting{Enter}");
+    await user.click(within(columnRegion("Waiting")).getByRole("button", { name: "Actions for Waiting" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete column" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Waiting" })).not.toBeInTheDocument();
+  });
+
+  it("a column's menu renames it, adds one after the last, and moves it left and right", async () => {
+    const user = await renderBoard();
+    const headings = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+
+    await user.click(within(columnRegion("Ideas")).getByRole("button", { name: "Actions for Ideas" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const name = within(columnRegion("Ideas")).getByRole("textbox", { name: "Column name" });
+    await user.clear(name);
+    await user.type(name, "Someday{Enter}");
+    expect(headings()).toEqual(["Someday", "To do", "Doing", "Done"]);
+
+    await user.click(screen.getByRole("button", { name: "Add a column" }));
+    await user.type(screen.getByRole("textbox", { name: "Column name" }), "Waiting{Enter}");
+    expect(headings()).toEqual(["Someday", "To do", "Doing", "Done", "Waiting"]);
+
+    await user.click(within(columnRegion("Someday")).getByRole("button", { name: "Actions for Someday" }));
+    expect(screen.getByRole("menuitem", { name: "Move left" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: "Move right" }));
+    expect(headings()).toEqual(["To do", "Someday", "Doing", "Done", "Waiting"]);
+
+    await user.click(within(columnRegion("Someday")).getByRole("button", { name: "Actions for Someday" }));
+    await user.click(screen.getByRole("menuitem", { name: "Move left" }));
+    expect(headings()).toEqual(["Someday", "To do", "Doing", "Done", "Waiting"]);
+    expect(stored().columns.map((column) => column.title)).toEqual(["Someday", "To do", "Doing", "Done", "Waiting"]);
+  });
+
+  it("won't add a card past the limit", async () => {
+    let board = seedBoard(localDate(), counter());
+    const more = counter("more");
+    for (let i = 0; i < BOARD_LIMITS.cards && countCards(board) < BOARD_LIMITS.cards; i += 1) {
+      board = addCard(board, board.columns[0].id, `Idea ${i}`, more);
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(board));
+    await renderBoard();
+    const buttons = screen.getAllByRole("button", { name: "Add a card" });
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription("The board holds up to 300 cards.");
+    }
+  });
+});

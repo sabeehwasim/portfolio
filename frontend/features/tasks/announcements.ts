@@ -34,3 +34,7 @@ export function describeColumnDrop(title: string, position: number, total: numbe
 export function describeColumnCancel(title: string, position: number): string {
   return `Move cancelled. The ${title} column is back at position ${position}.`;
 }
+
+/** Every drag handle's description, so a screen reader says how to move a card or a column when a handle gets focus. */
+export const DRAG_INSTRUCTIONS =
+  "To pick it up, press Space or Enter. Use the arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.";

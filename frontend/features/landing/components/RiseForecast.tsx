@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, useEffect, useState } from "react";
 import { RATIOS, type Ratio, TEMPERATURE, forecast, forecastSentence, peakSentence, riseAt, temperatureText } from "../forecast";
-import { useReducedMotion } from "../use-reduced-motion";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { Jar } from "./Jar";
 import { LeavenlyMark } from "./LeavenlyMark";
 import { RiseCurve } from "./RiseCurve";

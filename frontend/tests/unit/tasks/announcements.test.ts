@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DRAG_INSTRUCTIONS,
   describeCancel,
   describeColumnCancel,
   describeColumnDrop,
@@ -29,5 +30,11 @@ describe("what screen readers hear while something moves", () => {
     expect(describeColumnOver("Doing", 2, 4)).toBe("The Doing column is over position 2 of 4.");
     expect(describeColumnDrop("Doing", 1, 4)).toBe("Dropped the Doing column at position 1 of 4.");
     expect(describeColumnCancel("Doing", 3)).toBe("Move cancelled. The Doing column is back at position 3.");
+  });
+
+  it("tells a screen reader how to move things, once, through each handle's description", () => {
+    expect(DRAG_INSTRUCTIONS).toBe(
+      "To pick it up, press Space or Enter. Use the arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.",
+    );
   });
 });
