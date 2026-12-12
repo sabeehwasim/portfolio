@@ -58,7 +58,7 @@ export function RiseForecast() {
 
   return (
     <div className="relative">
-      <div className="rounded-[28px] bg-lv-glass p-5 sm:p-7">
+      <div className="rounded-[28px] bg-lv-glass px-5 pt-[4.75rem] pb-5 sm:px-7 sm:pb-7 lg:pt-7">
         <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] items-end gap-4 sm:gap-6">
           <Jar rise={riseAt(shown, peakRise)} peaked={peaked} glide={!rising} />
           <RiseCurve peakHours={peakHours} peakRise={peakRise} progress={shown} />

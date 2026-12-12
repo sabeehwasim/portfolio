@@ -28,6 +28,8 @@
   --color-lv-linen: #2d4fa3;
   --color-lv-starter: #f4ebd6;
   --color-lv-peak: #e7b93e;
+  /* Form errors only: 6.6:1 on flour, 5.6:1 on jar glass, 7.4:1 on white. */
+  --color-lv-error: #a3242b;
 }
 
 /*
