@@ -5,6 +5,9 @@ import { rateLimits } from "@/db/schema";
 
 export type RateLimitResult = { allowed: boolean; remaining: number; retryAfterSeconds: number };
 
+/** The longest window a limit can count over: the nightly purge removes counts more than a day old. */
+const MAX_WINDOW_SECONDS = 86_400;
+
 /**
  * Counts one call for `action` by `clientKey` in a fixed time window and says whether it is allowed.
  * The count is bumped in a single upsert, so parallel requests can't both slip under the limit.
@@ -14,6 +17,9 @@ export async function checkRateLimit(
   opts: { action: string; clientKey: string; limit: number; windowSeconds: number; now?: Date },
 ): Promise<RateLimitResult> {
   const { action, clientKey, limit, windowSeconds } = opts;
+  if (!(windowSeconds > 0 && windowSeconds <= MAX_WINDOW_SECONDS)) {
+    throw new RangeError(`A rate-limit window must be more than 0 and at most ${MAX_WINDOW_SECONDS} seconds.`);
+  }
   const nowMs = (opts.now ?? new Date()).getTime();
   const windowMs = windowSeconds * 1000;
   const startMs = Math.floor(nowMs / windowMs) * windowMs;

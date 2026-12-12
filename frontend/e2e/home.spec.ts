@@ -113,6 +113,12 @@ test("each demo video has an MP4 copy for Safari without WebM", async ({ page, r
   }
 });
 
+test("the page opts in to smooth scrolling for anchors only", async ({ page }) => {
+  // Next.js turns smooth scrolling off for route changes only when the page says it uses it.
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-scroll-behavior", "smooth");
+});
+
 test("the social preview image is served as a PNG", async ({ request }) => {
   const response = await request.get("/opengraph-image");
   expect(response.status()).toBe(200);

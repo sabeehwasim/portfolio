@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
 import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
@@ -7,6 +7,14 @@ import { products, rateLimits, sandboxes } from "@/db/schema";
 import { createSandbox, purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
 import { NIGHTLY_JOBS, type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
 import { createTestDb } from "../helpers/test-db";
+
+const { current } = vi.hoisted(() => ({ current: { db: undefined as Db | undefined } }));
+
+// The route's database: a test database once a test sets one, otherwise the real lookup from DATABASE_URL.
+vi.mock("@/db/client", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/db/client")>();
+  return { ...original, getDb: () => current.db ?? original.getDb() };
+});
 
 const HOUR = 3600 * 1000;
 const NOW = new Date("2026-12-11T03:00:00Z");
@@ -94,6 +102,33 @@ describe("GET /api/cron/nightly", () => {
   afterEach(() => {
     if (saved === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = saved;
+    current.db = undefined;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const authorised = () =>
+    GET(new Request("http://localhost/api/cron/nightly", { headers: { authorization: "Bearer s3cret" } }));
+
+  it("runs every nightly job for an authorised call", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    current.db = await createTestDb();
+    const response = await authorised();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      results: NIGHTLY_JOBS.map((job) => ({ name: job.name, removed: 0 })),
+    });
+  });
+
+  it("the nightly job answers 503 when no database is configured", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    vi.stubEnv("DATABASE_URL", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await authorised();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "No database is configured" });
+    expect(console.error).toHaveBeenCalled();
   });
 
   it("refuses every call when CRON_SECRET is not set", async () => {

@@ -3,6 +3,14 @@ import Link from "next/link";
 import { NotPublicTag } from "@/components/project/NotPublicTag";
 import type { Project } from "@/lib/projects";
 
+/** The row's columns on wider screens: the problem, the screenshot and the fix, as far as the project has them. */
+function columns(project: Project): string {
+  if (project.problem && project.screenshot) return "md:grid-cols-[1.15fr_180px_1fr]";
+  if (project.problem) return "md:grid-cols-[1.15fr_1fr]";
+  if (project.screenshot) return "md:grid-cols-[180px_1fr]";
+  return "";
+}
+
 export function ProblemsSection({ projects, id }: { projects: Project[]; id?: string }) {
   if (projects.length === 0) return null;
 
@@ -15,15 +23,12 @@ export function ProblemsSection({ projects, id }: { projects: Project[]; id?: st
         </p>
         <ul className="mt-6 divide-y divide-tint">
           {projects.map((project) => (
-            <li
-              key={project.slug}
-              className={`grid gap-4 py-6 md:items-center md:gap-8 ${
-                project.screenshot ? "md:grid-cols-[1.15fr_180px_1fr]" : "md:grid-cols-[1.15fr_1fr]"
-              }`}
-            >
-              <p className="text-xl font-bold leading-snug">
-                &ldquo;{project.problem}&rdquo;
-              </p>
+            <li key={project.slug} className={`grid gap-4 py-6 md:items-center md:gap-8 ${columns(project)}`}>
+              {project.problem && (
+                <p className="text-xl font-bold leading-snug">
+                  &ldquo;{project.problem}&rdquo;
+                </p>
+              )}
               {project.screenshot && (
                 <div className="hidden overflow-hidden rounded-lg bg-desk p-1.5 md:block">
                   <Image

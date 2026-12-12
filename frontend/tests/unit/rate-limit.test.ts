@@ -16,6 +16,16 @@ describe("checkRateLimit", () => {
     db = await createTestDb();
   });
 
+  it.each([0, -60, 86_401, Number.NaN])("checkRateLimit refuses a window of %s seconds", async (windowSeconds) => {
+    await expect(checkRateLimit(db, { ...opts, windowSeconds })).rejects.toThrow(
+      "A rate-limit window must be more than 0 and at most 86400 seconds.",
+    );
+  });
+
+  it("accepts a window of a whole day, the longest the nightly purge keeps", async () => {
+    expect((await checkRateLimit(db, { ...opts, windowSeconds: 86_400 })).allowed).toBe(true);
+  });
+
   it("allows calls up to the limit, counting down what remains", async () => {
     expect(await checkRateLimit(db, opts)).toEqual({ allowed: true, remaining: 2, retryAfterSeconds: 0 });
     expect(await checkRateLimit(db, opts)).toEqual({ allowed: true, remaining: 1, retryAfterSeconds: 0 });

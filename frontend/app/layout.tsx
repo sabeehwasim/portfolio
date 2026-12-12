@@ -22,7 +22,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${schibsted.variable} h-full`}>
+    // The stylesheet scrolls smoothly to in-page anchors; this tells Next.js to jump instead on route changes.
+    <html lang="en" data-scroll-behavior="smooth" className={`${schibsted.variable} h-full`}>
       <body className="flex min-h-full flex-col bg-desk font-sans text-ink antialiased">{children}</body>
     </html>
   );

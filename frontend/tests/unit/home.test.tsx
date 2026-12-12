@@ -57,6 +57,12 @@ describe("ProblemsSection", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("a project without a problem line shows no empty quotes", () => {
+    render(<ProblemsSection projects={[makeProject({ slug: "quiet", group: "main", title: "Quiet project" })]} />);
+    expect(screen.getByRole("link", { name: "Quiet project" })).toBeInTheDocument();
+    expect(screen.queryByText(/[“”]/)).toBeNull();
+  });
+
   it("shows each problem with its fix and action", () => {
     render(<ProblemsSection projects={[fixtureProjects[0]]} />);
     expect(screen.getByRole("heading", { name: "Everyday problems, working fixes" })).toBeInTheDocument();
