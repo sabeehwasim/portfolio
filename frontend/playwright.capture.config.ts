@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { LOCAL_URL, localServers } from "./playwright.config";
 
 /**
- * Captures the dashboard's screenshots and demo video into public/media/dashboard: `npm run capture:dashboard`
- * after `npm run build`. Same local server as the e2e tests, at a fixed 1280×800 so every capture matches.
+ * Captures a project's screenshots and demo video into public/media/<project>: `npm run capture:<project>` after
+ * `npm run build`. Same local server as the e2e tests, at a fixed 1280×800 so every capture matches.
  */
 export default defineConfig({
   testDir: "./e2e/capture",
