@@ -16,19 +16,31 @@ _NUMBER = re.compile(
     r"\binvoice\s*(?:no\b\.?|number\b|num\b\.?|#)\s*:?\s*(?P<value>[A-Za-z0-9][A-Za-z0-9\-/.]*)", re.IGNORECASE
 )
 
-# Highest priority first. A plain "Date" isn't a due date, and a plain "Total" isn't a subtotal, a line total
-# or a tax total.
+# Highest priority first. A plain "Date" isn't a due, order, delivery or other date, and a plain "Total" isn't a
+# subtotal, a line total, a tax or net total, a total paid or a total of something other than money.
 _DATE_LABELS = [
     re.compile(pattern, re.IGNORECASE)
-    for pattern in (r"\binvoice date\b", r"\bdate of issue\b", r"\bissue date\b", r"(?<!due )\bdate\b")
+    for pattern in (
+        r"\binvoice date\b", r"\bdate of issue\b", r"\bissue date\b",
+        r"(?<!due )(?<!order )(?<!delivery )(?<!ship )(?<!shipping )(?<!dispatch )(?<!despatch )(?<!payment )"
+        r"(?<!supply )(?<!service )(?<!start )(?<!end )\bdate\b"
+        r"(?! of (?:order|delivery|dispatch|despatch|shipment|supply|payment|service)\b)",
+    )
 ]
 _TOTAL_LABELS = [
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
         r"\btotal due\b", r"\bamount due\b", r"\bbalance due\b", r"\bgrand total\b", r"\binvoice total\b",
-        r"(?<!sub )(?<!line )\btotal\b(?! ?(?:tax|vat|excl))",
+        r"(?<!sub )(?<!sub-)(?<!line )(?<!tax )(?<!vat )(?<!gst )(?<!net )\btotal\b"
+        r"(?! ?(?:tax|vat|gst|excl|net\b|paid|weight|hours?\b|hrs\b|qty|quantity|items?\b|units?\b|pages?\b"
+        r"|discounts?\b|savings?\b|before))",
     )
 ]
+# A line of column headings: a "Total" there heads the lines' column, so a figure below it is a line's, not the
+# invoice's.
+_COLUMN_HEADINGS = re.compile(
+    r"\b(?:qty|quantity|price|rate|units?|description|items?|hours|hrs)\b", re.IGNORECASE
+)
 
 _DATE_TOKEN = re.compile(
     r"\d{4}-\d{1,2}-\d{1,2}"
@@ -44,8 +56,18 @@ _NUMBER_TEXT = (
     r"(?:\d{1,3}(?:(?:,\d{3})+|(?:\.\d{3})+|(?: \d{3})+)(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
     r"\)?"
 )
-_AMOUNT = re.compile(rf"(?P<pre>{_MARK})? ?(?P<num>{_NUMBER_TEXT})(?!\d) ?(?P<post>{_MARK})?", re.IGNORECASE)
+# A sign may come before the currency mark (`-$21.60`, `($21.60)`). A mark after a number is only its own when no
+# other number follows straight on: in `12/01/2026 $55.00` the `$` belongs to 55.00, not to 2026.
+_AMOUNT = re.compile(
+    rf"(?P<sign>[(\-−](?={_MARK}))?(?P<pre>{_MARK})? ?(?P<num>{_NUMBER_TEXT})(?!\d)"
+    rf"(?: ?(?P<post>{_MARK})(?! ?[\d(\-−]))?",
+    re.IGNORECASE,
+)
 _TWO_DECIMALS = re.compile(r"[.,]\d{2}\)?$")
+_NUMERIC_DATE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}")
+_ASIDE = re.compile(r"\(([^()]*)\)")
+_CODE = re.compile(r"\b(?:USD|EUR|GBP)\b", re.IGNORECASE)
+_WORD = re.compile(r"[A-Za-z]{2,}")
 
 
 @dataclass
@@ -57,17 +79,49 @@ class HeadlineFields:
     unreadable_date: str | None
 
 
-def _amounts(text: str) -> list[tuple[Decimal, str | None]]:
+@dataclass
+class _Amount:
+    value: Decimal
+    currency: str | None
+    start: int
+    end: int
+
+
+def _has_words(text: str) -> bool:
+    return _WORD.search(_CODE.sub("", text)) is not None
+
+
+def _prepared(text: str) -> str:
+    """Asides and dates blanked out: `(includes $80.00 tax)` and `31.12.2026` aren't amounts. `($21.60)` and `(USD)`
+    stay."""
+    text = _ASIDE.sub(lambda aside: " " if _has_words(aside[1]) else aside[0], text)
+    return _DATE_TOKEN.sub(lambda token: " " if _NUMERIC_DATE.fullmatch(token[0]) or parse_date(token[0]) else token[0],
+                           text)
+
+
+def _amounts(text: str) -> list[_Amount]:
     """Amounts in the text: numbers with a currency beside them or exactly two decimals, so counts don't count."""
     found = []
     for match in _AMOUNT.finditer(text):
         marked = match["pre"] or match["post"]
         if not marked and not _TWO_DECIMALS.search(match["num"]):
             continue
-        value = parse_number(match["num"])
+        value = parse_number((match["sign"] or "") + match["num"])
         if value is not None:
-            found.append((value, currency_of(marked) if marked else currency_of(text)))
+            currency = currency_of(marked) if marked else currency_of(text)
+            found.append(_Amount(value, currency, match.start(), match.end()))
     return found
+
+
+def _first_run(text: str) -> list[_Amount]:
+    """The figures right after a label, up to the next word: `Total due $55.00 Paid $0.00` stops at "Paid", while a
+    totals row such as `Total 4 65.00 260.00` keeps all of its figures."""
+    run: list[_Amount] = []
+    for amount in _amounts(text):
+        if run and _has_words(text[run[-1].end:amount.start]):
+            break
+        run.append(amount)
+    return run
 
 
 def _number(lines: list[str]) -> str | None:
@@ -97,18 +151,25 @@ def _date(lines: list[str]) -> tuple[date | None, str | None]:
 
 
 def _total(lines: list[str]) -> tuple[Decimal | None, str | None]:
-    """The highest-priority labelled total; among equal labels, the last one printed."""
+    """The highest-priority labelled total; among equal labels, the last one printed.
+
+    A label with no figure after it takes the line below when that line has exactly one figure, and never when the
+    label heads a column of the lines table. Several figures below can't be told apart without their positions, so
+    they give no total rather than a guess.
+    """
     for label in _TOTAL_LABELS:
-        chosen: tuple[Decimal, str | None] | None = None
+        chosen: _Amount | None = None
         for index, line in enumerate(lines):
             for match in label.finditer(line):
-                after = _amounts(line[match.end():])
+                after = _first_run(_prepared(line[match.end():]))
                 if after:
                     chosen = after[-1]
-                elif index + 1 < len(lines) and (below := _amounts(lines[index + 1])):
-                    chosen = below[0]
+                elif index + 1 < len(lines) and not _COLUMN_HEADINGS.search(line):
+                    below = _amounts(_prepared(lines[index + 1]))
+                    if len(below) == 1:
+                        chosen = below[0]
         if chosen is not None:
-            return chosen
+            return chosen.value, chosen.currency
     return None, None
 
 

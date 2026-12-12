@@ -39,8 +39,59 @@ def test_a_bare_count_is_not_an_amount():
     assert headline_fields(["Total 16 pages"]).total is None
 
 
+@pytest.mark.parametrize("line, total, currency", [
+    ("Total due -$21.60", D("-21.60"), "USD"),
+    ("Total due −$21.60", D("-21.60"), "USD"),
+    ("Total due ($21.60)", D("-21.60"), "USD"),
+    ("Total due -€21,60", D("-21.60"), "EUR"),
+])
+def test_a_negative_total_keeps_its_sign(line, total, currency):
+    fields = headline_fields([line])
+    assert (fields.total, fields.currency) == (total, currency)
+
+
+def test_a_total_in_a_row_of_values_under_its_label():
+    fields = headline_fields(["Invoice Number Invoice Date Total Due", "INV-100 12/01/2026 $55.00"])
+    assert (fields.total, fields.currency) == (D("55.00"), "USD")
+
+
+def test_a_total_column_in_the_lines_table_is_not_the_invoice_total():
+    assert headline_fields(["Description Qty Price Total", "Widget 2 $5.00 $10.00", "Sum $10.00"]).total is None
+
+
+@pytest.mark.parametrize("lines, total", [
+    (["Total $120.00", "Tax total $20.00"], D("120.00")),
+    (["Total $120.00", "VAT total $20.00"], D("120.00")),
+    (["Total $120.00", "Net total $100.00"], D("120.00")),
+    (["Total $108.00", "Total paid $0.00"], D("108.00")),
+    (["Sub-total $100.00", "Tax $8.00", "Amount payable $108.00"], None),
+    (["Total weight 12.50 kg", "Amount to pay: $90.00"], None),
+    (["Total due: $1,080.00 (includes $80.00 tax)"], D("1080.00")),
+    (["Total (incl. $8.00 tax) $108.00"], D("108.00")),
+    (["Total due $55.00 Paid $0.00"], D("55.00")),
+    (["Total incl. VAT €108,00"], D("108.00")),
+    (["Total 4 65.00 260.00"], D("260.00")),
+    (["Amount due by 31.12.2026", "€500,00"], D("500.00")),
+])
+def test_only_the_invoice_total_is_taken_as_the_total(lines, total):
+    assert headline_fields(lines).total == total
+
+
 def test_the_invoice_date_is_not_the_due_date():
     assert headline_fields(["Due date: 2026-12-31", "Date: 2026-12-01"]).invoice_date == date(2026, 12, 1)
+
+
+@pytest.mark.parametrize("lines, invoice_date", [
+    (["Order date: 2026-11-01", "Date: 2026-11-05"], date(2026, 11, 5)),
+    (["Delivery date: 2026-11-07"], None),
+    (["Ship date: 2026-11-07", "Payment date: 2026-12-07"], None),
+])
+def test_other_dates_are_not_the_invoice_date(lines, invoice_date):
+    assert headline_fields(lines).invoice_date == invoice_date
+
+
+def test_an_invoice_number_with_a_typographic_hyphen():
+    assert headline_fields(["Invoice No: 2026‑118"]).number == "2026-118"
 
 
 def test_a_date_that_cannot_be_read_is_quoted():
