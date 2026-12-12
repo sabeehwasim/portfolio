@@ -7,7 +7,7 @@ import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
 import { STATUS_LABELS } from "./copy";
-import { type ImportPreview, parseImportCsv, previewImport } from "./csv/import";
+import { decodeCsv, type ImportPreview, parseImportCsv, previewImport } from "./csv/import";
 import { FILE_REASONS, IMPORT_MAX_BYTES } from "./csv/limits";
 import { SAMPLE_FILENAME, SAMPLE_IMPORT_CSV } from "./csv/sample";
 import { bulkStatusInput, productNumberInput, restockInput, statusInput } from "./inputs";
@@ -143,7 +143,7 @@ export async function previewImportAction(_previous: ImportState, form: FormData
       return { status: "error", message: FILE_REASONS.noFile };
     }
     if (file.size > IMPORT_MAX_BYTES) return { status: "error", message: FILE_REASONS.tooLarge };
-    csv = await file.text();
+    csv = decodeCsv(await file.arrayBuffer());
     fileName = file.name;
   }
   const sandboxId = verifySandboxCookie((await cookies()).get(DEMO_COOKIE)?.value, sessionSecret());

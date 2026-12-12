@@ -78,7 +78,30 @@ const ROW_REASONS = {
   colour: "Colour must be a hex colour like #A1B2C3.",
   newSku: "New SKU needs a name, variant and category.",
   full: `This demo copy holds at most ${MAX_PRODUCTS_PER_COPY} products.`,
+  openQuote: "This row opens a quote that never closes, so it and the rows below it couldn't be read.",
 };
+
+/**
+ * An uploaded file's text. UTF-8, with or without a byte order mark, as Excel's "CSV UTF-8" saves it; a file that
+ * isn't valid UTF-8 is read as Windows-1252, which Excel's plain "CSV (Comma delimited)" writes.
+ */
+export function decodeCsv(bytes: ArrayBuffer | Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+/**
+ * The separator the header row uses: a semicolon or tab where it has more of those than commas, otherwise a comma.
+ * Read from the header alone, so a broken row further down can't change how the whole file is split.
+ */
+function headerDelimiter(body: string): string {
+  const header = body.split(/\r\n|\n|\r/, 1)[0];
+  const uses = (mark: string) => header.split(mark).length - 1;
+  return [";", "\t"].reduce((best, mark) => (uses(mark) > uses(best) ? mark : best), ",");
+}
 
 /** A spreadsheet header, such as "Reorder Point " or "SKU", as the column it names. */
 function columnName(header: string): string {
@@ -147,16 +170,25 @@ function readCells(record: Record<string, unknown>): Omit<ImportRow, "row" | "sk
  * Reads an import file as spreadsheets save it: a byte order mark, CRLF line ends, commas or semicolons, and
  * loose headers ("SKU ", "Reorder Point") are all fine, and unknown columns are ignored. A file that can't be
  * read at all gets one reason. Otherwise each row is either read or refused with its row number and a reason;
- * blank rows are skipped but still counted, so the numbers match the spreadsheet's.
+ * blank rows are skipped but still counted, so the numbers match the spreadsheet's. A quote that never closes
+ * runs to the end of the file, so its row is refused and nothing below it is read.
  */
 export function parseImportCsv(text: string): ParsedImport {
   if (text.includes("\u0000")) return { ok: false, reason: FILE_REASONS.binary };
   const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   if (body.trim() === "") return { ok: false, reason: FILE_REASONS.empty };
 
-  const { data, meta } = Papa.parse<Record<string, unknown>>(body, { header: true, transformHeader: columnName });
+  const { data, meta, errors: problems } = Papa.parse<Record<string, unknown>>(body, {
+    header: true,
+    transformHeader: columnName,
+    delimiter: headerDelimiter(body),
+  });
   if (!meta.fields?.includes("sku")) return { ok: false, reason: FILE_REASONS.noSku };
-  const records = data.flatMap((record, index) => (isBlank(record) ? [] : [{ record, row: index + 2 }]));
+  // The unclosed quote takes the rest of the file into one cell, which makes its row the last record.
+  const openQuote = problems.some((problem) => problem.code === "MissingQuotes") ? data.length - 1 : -1;
+  const records = data.flatMap((record, index) =>
+    index === openQuote || isBlank(record) ? [] : [{ record, row: index + 2 }],
+  );
   if (records.length > IMPORT_MAX_ROWS) return { ok: false, reason: FILE_REASONS.tooManyRows };
 
   const rows: ImportRow[] = [];
@@ -182,6 +214,7 @@ export function parseImportCsv(text: string): ParsedImport {
     if (typeof cells === "string") errors.push({ row, reason: cells });
     else rows.push({ row, sku, ...cells });
   }
+  if (openQuote >= 0) errors.push({ row: openQuote + 2, reason: ROW_REASONS.openQuote });
   return { ok: true, rows, errors };
 }
 

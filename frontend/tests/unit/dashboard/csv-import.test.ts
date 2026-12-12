@@ -5,6 +5,7 @@ import type { Db } from "@/db/client";
 import { products } from "@/db/schema";
 import {
   changeCount,
+  decodeCsv,
   type ImportPreview,
   MAX_PRODUCTS_PER_COPY,
   type ParsedImport,
@@ -76,6 +77,34 @@ describe("reading an import file", () => {
         { row: 3, reason: STOCK },
       ],
     });
+  });
+
+  it("a quote that never closes is reported on its own row", () => {
+    const reason = "This row opens a quote that never closes, so it and the rows below it couldn't be read.";
+    expect(parseImportCsv('sku,stock\nPEN-1,5\n"PEN-2,6\nPEN-3,7\n')).toEqual({
+      ok: true,
+      rows: [{ row: 2, sku: "PEN-1", stock: 5 }],
+      errors: [{ row: 3, reason }],
+    });
+    // Semicolons, a blank row and a quote opened mid-row: the row number still matches the spreadsheet.
+    expect(parseImportCsv('sku;stock\r\nPEN-1;5\r\n\r\nPEN-2;"6\r\nPEN-3;7\r\n')).toEqual({
+      ok: true,
+      rows: [{ row: 2, sku: "PEN-1", stock: 5 }],
+      errors: [{ row: 4, reason }],
+    });
+  });
+
+  it("an Excel ANSI CSV reads accented names right", () => {
+    const text = "sku,name,variant,category\nNBK-CAFE,Café Crème,A5,Notebooks\n";
+    const utf8 = new TextEncoder().encode(text);
+    // Excel's plain "CSV (Comma delimited)" writes Windows-1252, where é and è are one byte each.
+    const ansi = Uint8Array.from(text, (char) => char.charCodeAt(0));
+    const withBom = Uint8Array.from([0xef, 0xbb, 0xbf, ...utf8]);
+    for (const bytes of [ansi, utf8, withBom]) {
+      expect(parsed(decodeCsv(bytes)).rows).toEqual([
+        { row: 2, sku: "NBK-CAFE", name: "Café Crème", variant: "A5", category: "Notebooks" },
+      ]);
+    }
   });
 
   it("explains every kind of bad cell", () => {
