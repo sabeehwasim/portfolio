@@ -203,6 +203,17 @@ describe("the smaller tools that are live", () => {
 });
 
 describe("codeUrl", () => {
+  it("keeps the form to Google Sheets hidden until the owner connects a sheet and a chat", () => {
+    const forms = PROJECTS.find((p) => p.slug === "forms")!;
+    expect(forms.status).toBe("hidden");
+    expect(forms.summary).toBe("A website form that adds a row to a sheet and sends an alert.");
+    expect(forms.tech).toEqual(["Google Sheets", "Webhooks"]);
+    expect(forms.actionLabel).toBe("Send a test entry");
+    expect(forms.demoHref).toBe("/forms/demo");
+    expect(forms.codePath).toBe("frontend/features/forms");
+    expect(existsSync(join("..", forms.codePath))).toBe(true);
+  });
+
   it("points at the project's folder in the public repo", () => {
     const dashboard = PROJECTS.find((p) => p.slug === "dashboard")!;
     expect(codeUrl(dashboard)).toBe("https://github.com/sabeehwasim/portfolio/tree/main/frontend/features/dashboard");

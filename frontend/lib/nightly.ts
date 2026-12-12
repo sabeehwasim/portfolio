@@ -3,6 +3,7 @@ import { lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { rateLimits } from "@/db/schema";
 import { purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
+import { clearFormsSheet } from "@/features/forms/nightly";
 import { purgeLandingSignups } from "@/features/landing/store";
 import { purgeScraperPages } from "@/features/scraper/purge";
 
@@ -32,6 +33,7 @@ export const NIGHTLY_JOBS: NightlyJob[] = [
   purgeOldDashboardSandboxes,
   purgeLandingSignups,
   purgeScraperPages,
+  clearFormsSheet,
 ];
 
 /** Runs the jobs in order. A job that fails is reported and the rest still run. */

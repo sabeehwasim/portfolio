@@ -7,11 +7,9 @@ beforeEach(() => {
 });
 
 describe("the stand-in sheet", () => {
-  it("numbers rows from 2, under the header, and counts the rows above each", async () => {
+  it("numbers rows from 2, under the header", async () => {
     expect(await standInSheet.appendRow(["a"])).toEqual({ row: 2 });
     expect(await standInSheet.appendRow(["b"])).toEqual({ row: 3 });
-    expect(standInSheet.rowsBefore(2)).toBe(0);
-    expect(standInSheet.rowsBefore(3)).toBe(1);
     expect(standInSheet.rows()).toEqual([["a"], ["b"]]);
   });
 

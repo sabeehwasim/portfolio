@@ -178,10 +178,10 @@ export const PROJECTS: Project[] = [
     group: "small",
     status: "hidden",
     summary: "A website form that adds a row to a sheet and sends an alert.",
-    tech: ["APIs"],
+    tech: ["Google Sheets", "Webhooks"],
     actionLabel: "Send a test entry",
     demoHref: "/forms/demo",
-    codePath: "frontend/app/forms",
+    codePath: "frontend/features/forms",
   },
   {
     slug: "chrome-extension",

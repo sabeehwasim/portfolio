@@ -52,6 +52,9 @@ export type WantId = keyof typeof WANTS;
 
 export const QUANTITIES = [1, 2, 3, 4, 5] as const;
 
+/** The order number box takes this much typing: room for spaces and a stray prefix around "DW-10482". */
+export const ORDER_MAX_LENGTH = 20;
+
 /** The sheet's first row, A to H. */
 export const HEADER = ["Received (UTC)", "Reference", "Order", "Item", "Qty", "Reason", "Condition", "Wants"];
 

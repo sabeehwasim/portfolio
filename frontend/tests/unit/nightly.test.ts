@@ -130,6 +130,7 @@ describe("with a database", () => {
       "purge-old-dashboard-sandboxes",
       "purge-landing-signups",
       "purge-scraper-pages",
+      "clear-forms-sheet",
     ]);
   });
 });
