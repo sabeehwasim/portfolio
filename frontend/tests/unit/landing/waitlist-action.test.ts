@@ -106,7 +106,7 @@ describe("joining the waitlist", () => {
   });
 
   it("invalid fields come back as field errors and count nothing", async () => {
-    const { email: _, ...noEmail } = MAYA;
+    const noEmail = Object.fromEntries(Object.entries(MAYA).filter(([name]) => name !== "email"));
     expect(await joinWaitlist(IDLE, form(noEmail))).toEqual({
       status: "invalid",
       errors: { email: "Enter your email address." },
