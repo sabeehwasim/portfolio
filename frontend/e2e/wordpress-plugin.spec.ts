@@ -2,6 +2,8 @@ import { expect, test } from "./fixtures";
 
 const PAGE = "/wordpress-plugin";
 const ZIP = "/downloads/sw-opening-hours.zip";
+// Vercel adds its toolbar to preview deployments, never to the live site: it's the host's request, not the page's.
+const VERCEL_TOOLBAR = "https://vercel.live/";
 
 test("the plugin page makes no third-party request before Start the demo site", async ({ page, baseURL }) => {
   const site = new URL(baseURL!).origin;
@@ -11,7 +13,8 @@ test("the plugin page makes no third-party request before Start the demo site", 
   await page.route(
     (url) => url.origin !== site,
     (route) => {
-      elsewhere.push(route.request().url());
+      const url = route.request().url();
+      if (!url.startsWith(VERCEL_TOOLBAR)) elsewhere.push(url);
       return route.abort();
     },
   );
