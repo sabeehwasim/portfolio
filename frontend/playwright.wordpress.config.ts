@@ -33,6 +33,9 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   // Every page load runs WordPress in PHP compiled to WebAssembly: a few seconds each, several per test.
   timeout: 120_000,
+  // So does every answer a page waits for, such as the block editor's preview of a block, which queues behind the
+  // editor's own requests: give each the time of a round trip on a busy machine, not the default 5 s.
+  expect: { timeout: 15_000 },
   use: { ...devices["Desktop Chrome"], baseURL: WORDPRESS_URL, trace: "retain-on-failure" },
   projects: [
     { name: "e2e", testMatch: /\.spec\.ts$/ },
