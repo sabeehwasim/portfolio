@@ -100,6 +100,19 @@ test("pictures load straight from their files on /, /dashboard and /invoices", a
   }
 });
 
+test("each demo video has an MP4 copy for Safari without WebM", async ({ page, request }) => {
+  for (const path of ["/dashboard", "/invoices"]) {
+    await page.goto(path);
+    const sources = await page
+      .locator("video source")
+      .evaluateAll((nodes) => nodes.map((node) => ({ src: node.getAttribute("src"), type: node.getAttribute("type") })));
+    expect(sources.map((source) => source.type), path).toEqual(["video/webm", "video/mp4"]);
+    const response = await request.get(sources[1].src!);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"], path).toBe("video/mp4");
+  }
+});
+
 test("the social preview image is served as a PNG", async ({ request }) => {
   const response = await request.get("/opengraph-image");
   expect(response.status()).toBe(200);

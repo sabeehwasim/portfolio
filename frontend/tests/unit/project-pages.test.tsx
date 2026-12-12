@@ -76,22 +76,24 @@ describe("ProjectOverview", () => {
     expect(screen.getByRole("link", { name: "View code" })).toHaveAttribute("href", codeUrl(full));
   });
 
-  it("shows the video after the screenshot", () => {
-    render(<ProjectOverview project={full} video={{ src: "/media/full/demo.webm", type: "video/webm" }} />);
+  it("shows the video after the screenshot, as WebM and then as MP4 for older Safari", () => {
+    render(<ProjectOverview project={full} video={{ webm: "/media/full/demo.webm", mp4: "/media/full/demo.mp4" }} />);
     const video = screen.getByLabelText("Video of Full project");
     expect(video.tagName).toBe("VIDEO");
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute("preload", "none");
     expect(video).toHaveAttribute("poster", "/media/full/hero.png");
-    const source = video.querySelector("source");
-    expect(source).toHaveAttribute("src", "/media/full/demo.webm");
-    expect(source).toHaveAttribute("type", "video/webm");
+    const sources = [...video.querySelectorAll("source")].map((source) => [source.getAttribute("src"), source.type]);
+    expect(sources).toEqual([
+      ["/media/full/demo.webm", "video/webm"],
+      ["/media/full/demo.mp4", "video/mp4"],
+    ]);
     const screenshot = screen.getByRole("img", { name: "Screenshot of Full project" });
     expect(screenshot.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("uses the video's own poster when it has one, so the page doesn't show one picture twice", () => {
-    const video = { src: "/media/full/demo.webm", type: "video/webm", poster: "/media/full/reports.png" };
+    const video = { webm: "/media/full/demo.webm", mp4: "/media/full/demo.mp4", poster: "/media/full/reports.png" };
     render(<ProjectOverview project={full} video={video} />);
     expect(screen.getByLabelText("Video of Full project")).toHaveAttribute("poster", "/media/full/reports.png");
   });

@@ -22,7 +22,7 @@ export default function DashboardOverviewPage() {
     <ProjectOverview
       project={project}
       action={<TryItLive />}
-      video={{ src: "/media/dashboard/demo.webm", type: "video/webm", poster: "/media/dashboard/reports.png" }}
+      video={{ webm: "/media/dashboard/demo.webm", mp4: "/media/dashboard/demo.mp4", poster: "/media/dashboard/reports.png" }}
     />
   );
 }

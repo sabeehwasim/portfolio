@@ -2,7 +2,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-// The invoice converter's overview pictures and video, and its card on the home page. `npm run capture:invoices`.
+// The invoice converter's overview pictures and video, and its card on the home page. `npm run capture:invoices`, then
+// `npm run make-mp4 -- public/media/invoices/demo.webm` for the video's MP4 copy.
 const OUT = "public/media/invoices";
 const FIXTURES = path.resolve(__dirname, "../../../backend/tests/fixtures");
 const SAMPLES_SUMMARY = "6 invoices: 5 read, 1 to check";

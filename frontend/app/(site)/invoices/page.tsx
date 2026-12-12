@@ -21,7 +21,7 @@ export default function InvoicesOverviewPage() {
   return (
     <ProjectOverview
       project={project}
-      video={{ src: "/media/invoices/demo.webm", type: "video/webm", poster: "/media/invoices/invoice-open.png" }}
+      video={{ webm: "/media/invoices/demo.webm", mp4: "/media/invoices/demo.mp4", poster: "/media/invoices/invoice-open.png" }}
     />
   );
 }

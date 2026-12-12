@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-// The overview page's pictures and video, and the home page's project card. `npm run capture:dashboard`.
+// The overview page's pictures and video, and the home page's project card. `npm run capture:dashboard`, then
+// `npm run make-mp4 -- public/media/dashboard/demo.webm` for the video's MP4 copy.
 const OUT = "public/media/dashboard";
 
 test.beforeAll(() => {

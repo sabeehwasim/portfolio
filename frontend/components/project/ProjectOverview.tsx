@@ -23,8 +23,11 @@ export function ProjectOverview({
   project: Project;
   /** Replaces the link to the demo, for a project that has to set something up first, such as a visitor's copy. */
   action?: ReactNode;
-  /** A silent recording of the demo, shown after the screenshot. Its poster defaults to the screenshot. */
-  video?: { src: string; type: string; poster?: string };
+  /**
+   * A silent recording of the demo, shown after the screenshot: WebM, and the same as MP4 for Safari before iOS
+   * 17.4, which can't play WebM. Its poster defaults to the screenshot.
+   */
+  video?: { webm: string; mp4: string; poster?: string };
 }) {
   const { overview } = project;
 
@@ -86,7 +89,8 @@ export function ProjectOverview({
               aria-label={`Video of ${project.title}`}
               className="block h-auto w-full"
             >
-              <source src={video.src} type={video.type} />
+              <source src={video.webm} type="video/webm" />
+              <source src={video.mp4} type="video/mp4" />
             </video>
           </div>
         )}

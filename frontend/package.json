@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "capture:dashboard": "playwright test --config playwright.capture.config.ts dashboard",
     "capture:invoices": "playwright test --config playwright.capture.config.ts invoices",
+    "make-mp4": "node scripts/make-mp4.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "samples:invoices": "playwright test --config playwright.samples.config.ts"
