@@ -65,12 +65,52 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard, the invoice converter, the landing page and the task board live, and keeps the rest hidden until their milestones ship", () => {
+  it("makes the dashboard, the invoice converter, the web scraper, the landing page and the task board live, and keeps the rest hidden until their milestones ship", () => {
     expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual([
       "dashboard",
       "invoices",
+      "scraper",
       "landing",
       "tasks",
+    ]);
+  });
+
+  it("gives the web scraper its screenshot and write-up", () => {
+    const scraper = PROJECTS.find((p) => p.slug === "scraper")!;
+    expect(scraper.summary).toBe("Collects a practice bookshop's prices and stock into Excel.");
+    expect(scraper.tech).toEqual(["Python", "FastAPI"]);
+    expect(scraper.actionLabel).toBe("Run it");
+    expect(scraper.demoHref).toBe("/scraper/demo");
+    expect(scraper.codePath).toBe("backend/app/scraper");
+    expect(existsSync(join("..", scraper.codePath))).toBe(true);
+    expect(scraper.screenshot).toBe("/media/scraper/done.png");
+    expect(existsSync(join("public", scraper.screenshot!))).toBe(true);
+    expect(scraper.overview?.problem).toBe(
+      "A shop owner copies a competitor's prices and stock into a spreadsheet by hand every week. It eats an afternoon, and one slip puts a wrong price in the sheet.",
+    );
+    expect(scraper.overview?.built).toBe(
+      "A scraper for Books to Scrape, a practice bookshop made for learning web scraping. Pick a category and how many pages, watch each request and each book come in, then download the results as an Excel or CSV file. The same Python code runs from the command line.",
+    );
+    expect(scraper.overview?.features).toEqual([
+      "Shows each request and each book as it arrives, with a progress bar and a Stop button that keeps what's been collected",
+      "Opens each book's own page for its stock count and product code, four at a time, and keeps the shop's order",
+      "Clean values: prices and ratings as numbers, availability as yes or no, and titles as working links",
+      "Excel with a frozen, filterable header, prices in pounds and a sheet that records the run, or CSV that opens cleanly in Excel",
+      "Polite to the shop: four requests at a time, one retry when a page fails, and pages kept for an hour so a rerun doesn't ask again",
+      "Uses a saved copy when the shop doesn't answer and says so, and stops safely at 5 pages, 100 books or 40 seconds",
+    ]);
+    expect(scraper.overview?.tech).toEqual([
+      "Python",
+      "FastAPI",
+      "Beautiful Soup",
+      "httpx2",
+      "XlsxWriter",
+      "PostgreSQL",
+      "Next.js",
+      "TypeScript",
+      "pytest",
+      "Vitest",
+      "Playwright",
     ]);
   });
 
@@ -212,6 +252,31 @@ describe("codeUrl", () => {
     expect(forms.demoHref).toBe("/forms/demo");
     expect(forms.codePath).toBe("frontend/features/forms");
     expect(existsSync(join("..", forms.codePath))).toBe(true);
+    expect(forms.overview?.problem).toBe(
+      "Returns reach a small shop by email, each written differently: no order number, no reason, no word on what the customer wants. Someone retypes every one into a spreadsheet and tells the team.",
+    );
+    expect(forms.overview?.built).toBe(
+      "A returns form for Dotwell, the online shop from the dashboard demo. Each request is checked, added to a Google Sheet as a new row through Google's Sheets API, and announced in the team's chat through a webhook. The customer sees their own row and whether the message went.",
+    );
+    expect(forms.overview?.features).toEqual([
+      "Every answer is a fixed choice or a checked order number, so the sheet stays tidy and nobody can send free text",
+      "Checks each field as it's left and again on the server, and still works with JavaScript turned off",
+      "Signs in to Google with a service account and no Google library: a signed token, renewed before it runs out",
+      "Writes rows as plain text, never as formulas, and puts the header back if someone changes it",
+      "Shows each person their own row and its number, while everyone else's rows stay hidden",
+      "A chat alert that can't ping anyone; if the chat is down, the row is still saved and the page says so",
+    ]);
+    expect(forms.overview?.tech).toEqual([
+      "Next.js",
+      "React",
+      "TypeScript",
+      "Google Sheets API",
+      "Discord webhooks",
+      "Zod",
+      "PostgreSQL",
+      "Vitest",
+      "Playwright",
+    ]);
   });
 
   it("points at the project's folder in the public repo", () => {

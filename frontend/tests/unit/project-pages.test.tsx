@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import LandingOverviewPage from "@/app/(site)/landing/page";
+import ScraperOverviewPage from "@/app/(site)/scraper/page";
 import TasksOverviewPage from "@/app/(site)/tasks/page";
 import { DemoBar } from "@/components/project/DemoBar";
 import { ProjectOverview } from "@/components/project/ProjectOverview";
@@ -130,8 +131,9 @@ describe("DemoBar", () => {
   });
 });
 
-describe("the landing page's and the task board's overview pages", () => {
+describe("the web scraper's, the landing page's and the task board's overview pages", () => {
   it.each([
+    { slug: "scraper", Page: ScraperOverviewPage, title: "Web scraper", action: "Run it" },
     { slug: "landing", Page: LandingOverviewPage, title: "Landing page", action: "View the page" },
     { slug: "tasks", Page: TasksOverviewPage, title: "Task board", action: "Open the board" },
   ])("/$slug shows its title, its demo link and its video as WebM and then MP4", ({ slug, Page, title, action }) => {

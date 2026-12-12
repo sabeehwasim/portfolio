@@ -80,10 +80,11 @@ test("the home page shows the invoices project", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-test("the home page lists the landing page and the task board as live smaller tools", async ({ page }) => {
+test("the home page lists the web scraper, the landing page and the task board as live smaller tools", async ({ page }) => {
   await page.goto("/");
   const tools = page.locator("section", { has: page.getByRole("heading", { name: "Smaller tools" }) });
   for (const [title, href, action] of [
+    ["Web scraper", "/scraper", "Run it"],
     ["Landing page", "/landing", "View the page"],
     ["Task board", "/tasks", "Open the board"],
   ]) {
@@ -94,10 +95,10 @@ test("the home page lists the landing page and the task board as live smaller to
   }
 });
 
-test("pictures load straight from their files on /, /dashboard, /invoices, /landing and /tasks", async ({ page }) => {
+test("pictures load straight from their files on /, /dashboard, /invoices, /scraper, /landing and /tasks", async ({ page }) => {
   // The site deploys as a Vercel service, which has no image optimiser: a /_next/image
   // address works on a local build but is a 404 once deployed.
-  for (const path of ["/", "/dashboard", "/invoices", "/landing", "/tasks"]) {
+  for (const path of ["/", "/dashboard", "/invoices", "/scraper", "/landing", "/tasks"]) {
     await page.goto(path);
     const pictures = await page.locator("img").all();
     expect(pictures.length, `pictures on ${path}`).toBeGreaterThan(0);
@@ -115,7 +116,7 @@ test("pictures load straight from their files on /, /dashboard, /invoices, /land
 });
 
 test("each demo video has an MP4 copy for Safari without WebM", async ({ page, request }) => {
-  for (const path of ["/dashboard", "/invoices", "/landing", "/tasks"]) {
+  for (const path of ["/dashboard", "/invoices", "/scraper", "/landing", "/tasks"]) {
     await page.goto(path);
     const sources = await page
       .locator("video source")
@@ -139,7 +140,7 @@ test("the social preview image is served as a PNG", async ({ request }) => {
   expect(response.headers()["content-type"]).toMatch(/^image\/png/);
 });
 
-for (const slug of ["dashboard", "invoices", "landing", "tasks"]) {
+for (const slug of ["dashboard", "invoices", "scraper", "landing", "tasks"]) {
   test(`the /${slug} page has its own share image`, async ({ page, request }) => {
     await page.goto(`/${slug}`);
     // Next.js adds a hash to the image's address, so follow the page's own tag. It names the live site, so ask
