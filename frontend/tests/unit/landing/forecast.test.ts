@@ -22,11 +22,11 @@ describe("the rise forecast", () => {
   });
 
   it.each([
-    [5.5, "5~h 30~min"],
+    [5.5, "5~h~30~min"],
     [2.9701, "3~h"],
-    [14.288, "14~h 20~min"],
-    [5.67, "5~h 40~min"],
-  ])("rounds %f hours to ten minutes: %s", (hours, text) => {
+    [14.288, "14~h~20~min"],
+    [5.67, "5~h~40~min"],
+  ])("rounds %f hours to ten minutes and keeps them on one line: %s", (hours, text) => {
     expect(formatDuration(hours)).toBe(nb(text));
   });
 
@@ -39,11 +39,11 @@ describe("the rise forecast", () => {
 
   it("says the forecast in a sentence", () => {
     expect(forecastSentence(22, "1:1:1")).toBe(
-      nb("At 22~°C, fed 1:1:1, your starter should peak in about 5~h 30~min at 2.1× its height."),
+      nb("At 22~°C, fed 1:1:1, your starter should peak in about 5~h~30~min at 2.1× its height."),
     );
     expect(forecastSentence(30, "1:5:5")).toBe(
-      nb("At 30~°C, fed 1:5:5, your starter should peak in about 5~h 40~min at 2.5× its height."),
+      nb("At 30~°C, fed 1:5:5, your starter should peak in about 5~h~40~min at 2.5× its height."),
     );
-    expect(peakSentence(22, "1:1:1")).toBe(nb("Your starter peaked at 2.1× after 5~h 30~min. Time to bake."));
+    expect(peakSentence(22, "1:1:1")).toBe(nb("Your starter peaked at 2.1× after 5~h~30~min. Time to bake."));
   });
 });

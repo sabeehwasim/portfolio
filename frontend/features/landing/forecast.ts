@@ -25,12 +25,12 @@ export function riseAt(x: number, peakRise: number): number {
   return 1 + (peakRise - 1) * shape;
 }
 
-/** Hours to the nearest ten minutes: "5 h 30 min", or "3 h" on the hour. */
+/** Hours to the nearest ten minutes: "5 h 30 min", or "3 h" on the hour, held together so it never wraps. */
 export function formatDuration(hours: number): string {
   const minutes = Math.round(hours * 6) * 10;
   const whole = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${whole}${NB}h` : `${whole}${NB}h ${rest}${NB}min`;
+  return rest === 0 ? `${whole}${NB}h` : `${whole}${NB}h${NB}${rest}${NB}min`;
 }
 
 const times = (rise: number) => `${rise.toFixed(1)}×`;
