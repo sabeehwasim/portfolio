@@ -17,6 +17,7 @@
     "capture:landing": "playwright test --config playwright.capture.config.ts landing",
     "capture:scraper": "playwright test --config playwright.capture.config.ts scraper",
     "capture:tasks": "playwright test --config playwright.capture.config.ts tasks",
+    "capture:wordpress-plugin": "playwright test --config playwright.wordpress.config.ts --project capture",
     "make-mp4": "node scripts/make-mp4.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/db-migrate.mjs",

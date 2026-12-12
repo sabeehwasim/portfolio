@@ -9,6 +9,7 @@ import { readZip } from "./extension/zip-reader";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const EXTENSION = join(FRONTEND, "../extensions/chrome");
+const PLUGIN = join(FRONTEND, "../wordpress/sw-opening-hours");
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
 
 describe("the site's downloads", () => {
@@ -32,6 +33,27 @@ describe("the site's downloads", () => {
     expect(names).not.toContain("globals.d.ts");
     expect(text(files.get("manifest.json"))).toBe(readFileSync(join(EXTENSION, "manifest.json"), "utf8"));
     expect([...files.get("icons/icon-128.png")!]).toEqual([...readFileSync(join(EXTENSION, "icons/icon-128.png"))]);
+  });
+
+  it("the plugin zip holds the plugin folder", () => {
+    const files = readZip(readFileSync(join(FRONTEND, "public/downloads/sw-opening-hours.zip")));
+    const names = [...files.keys()];
+    // WordPress's Upload Plugin unzips it into wp-content/plugins, so everything sits in the plugin's own folder.
+    expect(names.filter((name) => !name.startsWith("sw-opening-hours/"))).toEqual([]);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "sw-opening-hours/sw-opening-hours.php",
+        "sw-opening-hours/includes/class-schedule.php",
+        "sw-opening-hours/blocks/status/block.json",
+        "sw-opening-hours/uninstall.php",
+        "sw-opening-hours/readme.txt",
+      ]),
+    );
+    // The tests live beside the plugin folder, not in it.
+    expect(names.filter((name) => /test/i.test(name))).toEqual([]);
+    expect(text(files.get("sw-opening-hours/sw-opening-hours.php"))).toBe(
+      readFileSync(join(PLUGIN, "sw-opening-hours.php"), "utf8"),
+    );
   });
 });
 

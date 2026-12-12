@@ -1,12 +1,15 @@
 import { statSync } from "node:fs";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ChromeExtensionOverviewPage from "@/app/(site)/chrome-extension/page";
 import LandingOverviewPage from "@/app/(site)/landing/page";
 import ScraperOverviewPage from "@/app/(site)/scraper/page";
 import TasksOverviewPage from "@/app/(site)/tasks/page";
+import WordPressPluginOverviewPage, { metadata as wordPressPluginMetadata } from "@/app/(site)/wordpress-plugin/page";
 import { DemoBar } from "@/components/project/DemoBar";
 import { ProjectOverview } from "@/components/project/ProjectOverview";
+import { demoBlueprint, playgroundUrl } from "@/features/wordpress/blueprint";
 import { codeUrl } from "@/lib/projects";
 import { SITE } from "@/lib/site";
 import { makeProject } from "../fixtures/projects";
@@ -230,6 +233,61 @@ describe("the Chrome extension's overview page", () => {
     expect(sources).toEqual([
       ["/media/chrome-extension/demo.webm", "video/webm"],
       ["/media/chrome-extension/demo.mp4", "video/mp4"],
+    ]);
+    expect(document.getElementById("video")).toContainElement(video);
+  });
+});
+
+describe("the WordPress plugin's overview page", () => {
+  const SHA = "3f9c2b7e1d4a5c6b8e9f0a1b2c3d4e5f6a7b8c9d";
+  beforeEach(() => vi.stubEnv("VERCEL_ENV", "production"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("says what the plugin does, for search results and shared links", () => {
+    expect(wordPressPluginMetadata.title).toBe("WordPress plugin");
+    expect(wordPressPluginMetadata.description).toBe(
+      "A WordPress plugin that shows a shop's opening hours and special days, and tells visitors whether it's open right now. Try it in a real WordPress site in your browser.",
+    );
+  });
+
+  it("starts the demo site with the plugin from the deployed commit, only when asked", async () => {
+    vi.stubEnv("VERCEL_GIT_COMMIT_SHA", SHA);
+    render(<WordPressPluginOverviewPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("WordPress plugin");
+    expect(screen.getByRole("link", { name: "Open in WordPress" })).toHaveAttribute("href", "/wordpress-plugin#try");
+
+    const section = screen.getByRole("region", { name: "Try it in WordPress" });
+    expect(section.querySelector("iframe")).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: "Start the demo site" }));
+    expect(within(section).getByTitle("Opening Hours demo site in WordPress Playground")).toHaveAttribute(
+      "src",
+      playgroundUrl(demoBlueprint({ kind: "git", ref: SHA, refType: "commit" })),
+    );
+  });
+
+  it("offers the plugin's zip with its real size", () => {
+    render(<WordPressPluginOverviewPage />);
+    const section = screen.getByRole("region", { name: "Try it in WordPress" });
+    const kilobytes = Math.ceil(statSync("public/downloads/sw-opening-hours.zip").size / 1024);
+    expect(within(section).getByRole("link", { name: `Download the plugin (${kilobytes} KB)` })).toHaveAttribute(
+      "href",
+      "/downloads/sw-opening-hours.zip",
+    );
+  });
+
+  it("shows the bakery's page as its cover, then the video with the settings page as its poster, as WebM and then MP4", () => {
+    render(<WordPressPluginOverviewPage />);
+    expect(screen.getByRole("img", { name: "Screenshot of WordPress plugin" })).toHaveAttribute(
+      "src",
+      expect.stringContaining("page.png"),
+    );
+    expect(screen.getByText("/visit-us/")).toBeInTheDocument();
+    const video = screen.getByLabelText("Video of WordPress plugin");
+    expect(video).toHaveAttribute("poster", "/media/wordpress-plugin/settings.png");
+    const sources = [...video.querySelectorAll("source")].map((source) => [source.getAttribute("src"), source.type]);
+    expect(sources).toEqual([
+      ["/media/wordpress-plugin/demo.webm", "video/webm"],
+      ["/media/wordpress-plugin/demo.mp4", "video/mp4"],
     ]);
     expect(document.getElementById("video")).toContainElement(video);
   });

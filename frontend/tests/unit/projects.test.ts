@@ -65,7 +65,7 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard, the invoice converter, the web scraper, the landing page, the task board and the Chrome extension live, and keeps the rest hidden until their milestones ship", () => {
+  it("makes the dashboard, the invoice converter, the web scraper, the landing page, the task board, the Chrome extension and the WordPress plugin live, and keeps the rest hidden until their milestones ship", () => {
     expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual([
       "dashboard",
       "invoices",
@@ -73,6 +73,7 @@ describe("the project registry", () => {
       "landing",
       "tasks",
       "chrome-extension",
+      "wordpress-plugin",
     ]);
   });
 
@@ -277,6 +278,48 @@ describe("the Chrome extension", () => {
       "Chrome scripting API",
       "Shadow DOM",
       "Office Open XML",
+      "Vitest",
+      "Playwright",
+    ]);
+  });
+});
+
+describe("the WordPress plugin", () => {
+  it("describes Opening Hours, with the bakery's page as its cover picture, and points at its demo site and its folder", () => {
+    const plugin = PROJECTS.find((p) => p.slug === "wordpress-plugin")!;
+    expect(plugin.status).toBe("live");
+    expect(plugin.screenshot).toBe("/media/wordpress-plugin/page.png");
+    // The cover is the demo site's page, at its address there.
+    expect(plugin.screenshotAddress).toBe("/visit-us/");
+    expect(existsSync(join("public", plugin.screenshot!))).toBe(true);
+    expect(plugin.title).toBe("WordPress plugin");
+    expect(plugin.summary).toBe("Shows a shop's opening hours and whether it's open right now.");
+    expect(plugin.tech).toEqual(["PHP", "WordPress"]);
+    expect(plugin.actionLabel).toBe("Open in WordPress");
+    expect(plugin.demoHref).toBe("/wordpress-plugin#try");
+    expect(plugin.codePath).toBe("wordpress/sw-opening-hours");
+    expect(existsSync(join("..", plugin.codePath, "sw-opening-hours.php"))).toBe(true);
+    expect(plugin.overview?.problem).toBe(
+      "A shop's hours change for holidays, stocktakes and short days, and a website that still says it's open when the door is locked costs a wasted trip and a bad review.",
+    );
+    expect(plugin.overview?.built).toBe(
+      "A WordPress plugin that lets a shop set its weekly hours and special days in the dashboard, shows them on any page as a block or a shortcode, and tells visitors whether it's open right now, even on a cached page. It also gives Google the hours in the format search results read.",
+    );
+    expect(plugin.overview?.features).toEqual([
+      "A week of opening times with a lunch break and late nights past midnight",
+      "Special days for holidays and closures, shown to visitors a month ahead",
+      "An 'Open now' badge that checks the time again in the visitor's browser",
+      "Blocks for the block editor and shortcodes for older themes",
+      "Opening hours for Google as structured data, special days included",
+      "Checks every value before saving, names each mistake, and removes its data when uninstalled",
+    ]);
+    expect(plugin.overview?.tech).toEqual([
+      "PHP",
+      "WordPress",
+      "Gutenberg blocks",
+      "REST API",
+      "Schema.org",
+      "WordPress Playground",
       "Vitest",
       "Playwright",
     ]);

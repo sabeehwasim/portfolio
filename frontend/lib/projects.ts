@@ -281,12 +281,38 @@ export const PROJECTS: Project[] = [
     slug: "wordpress-plugin",
     title: "WordPress plugin",
     group: "small",
-    status: "hidden",
-    summary: "Runs live in a WordPress site inside your browser.",
+    status: "live",
+    summary: "Shows a shop's opening hours and whether it's open right now.",
     tech: ["PHP", "WordPress"],
     actionLabel: "Open in WordPress",
     demoHref: "/wordpress-plugin#try",
-    codePath: "wordpress/faq-plugin",
+    screenshot: "/media/wordpress-plugin/page.png",
+    screenshotAddress: "/visit-us/",
+    codePath: "wordpress/sw-opening-hours",
+    overview: {
+      problem:
+        "A shop's hours change for holidays, stocktakes and short days, and a website that still says it's open when the door is locked costs a wasted trip and a bad review.",
+      built:
+        "A WordPress plugin that lets a shop set its weekly hours and special days in the dashboard, shows them on any page as a block or a shortcode, and tells visitors whether it's open right now, even on a cached page. It also gives Google the hours in the format search results read.",
+      features: [
+        "A week of opening times with a lunch break and late nights past midnight",
+        "Special days for holidays and closures, shown to visitors a month ahead",
+        "An 'Open now' badge that checks the time again in the visitor's browser",
+        "Blocks for the block editor and shortcodes for older themes",
+        "Opening hours for Google as structured data, special days included",
+        "Checks every value before saving, names each mistake, and removes its data when uninstalled",
+      ],
+      tech: [
+        "PHP",
+        "WordPress",
+        "Gutenberg blocks",
+        "REST API",
+        "Schema.org",
+        "WordPress Playground",
+        "Vitest",
+        "Playwright",
+      ],
+    },
   },
 ];
 

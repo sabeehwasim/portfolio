@@ -36,12 +36,8 @@ export default defineConfig({
   use: { ...devices["Desktop Chrome"], baseURL: WORDPRESS_URL, trace: "retain-on-failure" },
   projects: [
     { name: "e2e", testMatch: /\.spec\.ts$/ },
-    {
-      name: "capture",
-      testMatch: /\.capture\.ts$/,
-      timeout: 120_000,
-      use: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
-    },
+    // Each capture opens its own browser at the size its picture needs.
+    { name: "capture", testMatch: /\.capture\.ts$/ },
   ],
   webServer: {
     command: `node node_modules/@wp-playground/cli/cli.js server --port 9400 --php 7.4 --login --mount-dir "${PLUGIN}" /wordpress/wp-content/plugins/sw-opening-hours --blueprint "${BLUEPRINT}"`,

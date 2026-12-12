@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addDays, bakery, london, saveSettings, SETTINGS, STATUS } from "./site";
 
 /**
  * The Opening Hours plugin in a real WordPress (see playwright.wordpress.config.ts), set up as the demo's bakery:
@@ -6,8 +7,6 @@ import { expect, test, type Page } from "@playwright/test";
  * bakery's settings, saved the way the settings page saves them.
  */
 
-const SETTINGS = "/wp-admin/options-general.php?page=sw-opening-hours";
-const STATUS = "/wp-json/opening-hours/v1/status";
 const STATUS_REQUEST = /\/opening-hours\/v1\/status/;
 const OPEN_OR_CLOSED = /^(Open now|Closed)/;
 
@@ -18,83 +17,9 @@ type JsonLd = {
   specialOpeningHoursSpecification: Record<string, string>[];
 };
 
-/** The date, weekday and time in London, the site's timezone, whatever the machine's. */
-function london(at = new Date()): { date: string; weekday: string; time: string } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/London",
-      weekday: "long",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(at)
-      .map((part) => [part.type, part.value]),
-  );
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: parts.weekday,
-    time: `${parts.hour}:${parts.minute}`,
-  };
-}
-
-/** The YYYY-MM-DD date some days after another. */
-function addDays(date: string, days: number): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-}
-
 /** For tests that depend on today: close to midnight, today would change under them. */
 function skipNearMidnight() {
   test.skip(london().time >= "23:50", "Too close to midnight in London: today would change during the test.");
-}
-
-/** The bakery's settings, as the demo's blueprint saves them, in the settings form's field names. */
-function bakery(today: string): Record<string, string> {
-  const fields: Record<string, string> = {
-    "sw_opening_hours[business_name]": "",
-    "sw_opening_hours[business_type]": "Bakery",
-    "sw_opening_hours[structured_data]": "1",
-  };
-  const week: [string, string, string][] = [
-    ["tue", "07:30", "16:00"],
-    ["wed", "07:30", "16:00"],
-    ["thu", "07:30", "16:00"],
-    ["fri", "07:30", "16:00"],
-    ["sat", "08:00", "14:00"],
-    ["sun", "09:00", "13:00"],
-  ];
-  for (const [day, from, to] of week) {
-    fields[`sw_opening_hours[week][${day}][open]`] = "1";
-    fields[`sw_opening_hours[week][${day}][ranges][0][from]`] = from;
-    fields[`sw_opening_hours[week][${day}][ranges][0][to]`] = to;
-  }
-  fields["sw_opening_hours[special][0][date]"] = addDays(today, 3);
-  fields["sw_opening_hours[special][0][label]"] = "Oven repairs";
-  fields["sw_opening_hours[special][1][date]"] = addDays(today, 10);
-  fields["sw_opening_hours[special][1][label]"] = "Late opening for the street fair";
-  fields["sw_opening_hours[special][1][open]"] = "1";
-  fields["sw_opening_hours[special][1][from]"] = "07:30";
-  fields["sw_opening_hours[special][1][to]"] = "20:00";
-  return fields;
-}
-
-/** Posts settings with the settings page's own nonce, and checks WordPress saved them. */
-async function saveSettings(page: Page, fields: Record<string, string>) {
-  await page.goto(SETTINGS);
-  const hidden = await page
-    .locator('form[action="options.php"] input[type="hidden"]')
-    .evaluateAll((inputs) => inputs.map((input) => [(input as HTMLInputElement).name, (input as HTMLInputElement).value]));
-  const response = await page.request.post("/wp-admin/options.php", {
-    form: { ...Object.fromEntries(hidden), ...fields },
-  });
-  expect(response.ok()).toBe(true);
-  const html = await response.text();
-  expect(html).toContain("Settings saved.");
-  expect(html).not.toContain("setting-error-sw-opening-hours-");
 }
 
 async function status(page: Page): Promise<{ open: boolean; message: string }> {

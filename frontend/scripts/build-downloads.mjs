@@ -22,6 +22,14 @@ export const DOWNLOADS = [
     file: "public/downloads/table-export.zip",
     exclude: ["tsconfig.json", "globals.d.ts"],
   },
+  // The plugin's files sit in a sw-opening-hours folder, the way WordPress's Upload Plugin wants a plugin zip: it
+  // unzips the folder into wp-content/plugins. Its tests live beside the folder, so they stay out.
+  {
+    folder: "../wordpress/sw-opening-hours",
+    prefix: "sw-opening-hours/",
+    file: "public/downloads/sw-opening-hours.zip",
+    exclude: [],
+  },
 ];
 
 /** Files whose line endings become LF, whatever the checkout gave them, so every machine makes the same zip. */
