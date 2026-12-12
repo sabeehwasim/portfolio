@@ -23,6 +23,8 @@ WINDOW_SECONDS = 3600
 
 logger = logging.getLogger("app.invoices")
 
+# Set inside the upsert's own transaction (SET LOCAL), which a connection pooler running in transaction mode allows.
+STATEMENT_TIMEOUT = "set local statement_timeout = 3000"
 UPSERT = (
     "insert into site.rate_limits (key, window_start, count) values (%s, %s, 1) "
     "on conflict (key, window_start) do update set count = site.rate_limits.count + 1 returning count"
@@ -56,15 +58,19 @@ def _result(count: int, *, limit: int, window_seconds: int, now: datetime) -> Ra
 
 
 class MemoryRateLimiter:
-    """For local runs and tests: counts in this process only."""
+    """For local runs and tests: counts in this process only, forgetting windows once they end."""
 
     def __init__(self) -> None:
-        self._counts: dict[tuple[str, datetime], int] = {}
+        # (key, window start) -> (count, window end)
+        self._counts: dict[tuple[str, datetime], tuple[int, datetime]] = {}
 
     def hit(self, key: str, *, limit: int, window_seconds: int, now: datetime) -> RateLimitResult:
-        slot = (key, _window_start(now, window_seconds))
-        self._counts[slot] = self._counts.get(slot, 0) + 1
-        return _result(self._counts[slot], limit=limit, window_seconds=window_seconds, now=now)
+        for slot in [slot for slot, (_, ends) in self._counts.items() if ends <= now]:
+            del self._counts[slot]
+        start = _window_start(now, window_seconds)
+        count = self._counts.get((key, start), (0, start))[0] + 1
+        self._counts[(key, start)] = (count, start + timedelta(seconds=window_seconds))
+        return _result(count, limit=limit, window_seconds=window_seconds, now=now)
 
 
 class PostgresRateLimiter:
@@ -75,7 +81,8 @@ class PostgresRateLimiter:
 
     def hit(self, key: str, *, limit: int, window_seconds: int, now: datetime) -> RateLimitResult:
         try:
-            with psycopg.connect(self._url, connect_timeout=5, autocommit=True) as conn:
+            with psycopg.connect(self._url, connect_timeout=5, autocommit=True) as conn, conn.transaction():
+                conn.execute(STATEMENT_TIMEOUT)
                 row = conn.execute(UPSERT, (key, _window_start(now, window_seconds))).fetchone()
         except psycopg.Error as error:
             # The class name only: a connection error's message carries the host and user.
@@ -86,6 +93,9 @@ class PostgresRateLimiter:
 
 def limiter_from_env(env: Mapping[str, str]) -> RateLimiter:
     url = env.get("DATABASE_URL", "")
+    if not url and env.get("VERCEL"):
+        # Deployed without the database: the limit still holds, but per server instance rather than per network.
+        logger.warning("Invoices: DATABASE_URL isn't set, so each server instance counts conversions on its own.")
     if not url or url.startswith("memory://"):
         return MemoryRateLimiter()
     return PostgresRateLimiter(url)

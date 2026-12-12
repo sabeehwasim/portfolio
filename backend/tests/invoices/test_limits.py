@@ -1,10 +1,12 @@
-from datetime import UTC, datetime
+import logging
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 import pytest
 
+from app.invoices import limits
 from app.invoices.limits import (
-    MemoryRateLimiter, PostgresRateLimiter, client_ip, client_key, limiter_from_env, network_key,
+    UPSERT, MemoryRateLimiter, PostgresRateLimiter, client_ip, client_key, limiter_from_env, network_key,
 )
 
 AT = datetime(2026, 12, 12, 10, 48, tzinfo=UTC)
@@ -62,3 +64,50 @@ def test_a_database_failure_lets_the_conversion_through(caplog):
     assert limiter.hit("invoices-convert:abc", limit=20, window_seconds=3600, now=AT).allowed
     assert "Invoices: the rate limit check failed (OperationalError)" in caplog.text
     assert "127.0.0.1" not in caplog.text and "nobody" not in caplog.text
+
+
+def test_a_deployed_service_without_a_database_warns_once(caplog):
+    with caplog.at_level(logging.WARNING, logger="app.invoices"):
+        limiter = limiter_from_env({"VERCEL": "1"})
+    assert isinstance(limiter, MemoryRateLimiter)
+    assert [r.getMessage() for r in caplog.records] == [
+        "Invoices: DATABASE_URL isn't set, so each server instance counts conversions on its own."]
+
+
+def test_a_local_run_without_a_database_says_nothing(caplog):
+    with caplog.at_level(logging.WARNING, logger="app.invoices"):
+        limiter_from_env({})
+    assert caplog.records == []
+
+
+def test_the_memory_limiter_forgets_finished_windows():
+    limiter = MemoryRateLimiter()
+    later = AT + timedelta(hours=2)
+    limiter.hit("a", limit=20, window_seconds=3600, now=AT)
+    limiter.hit("b", limit=20, window_seconds=3600, now=later)
+    assert [key for key, _ in limiter._counts] == ["b"]
+
+
+def test_the_limiter_query_has_a_statement_timeout(monkeypatch):
+    statements = []
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def transaction(self):
+            return self
+
+        def execute(self, sql, params=None):
+            statements.append(sql)
+            return self
+
+        def fetchone(self):
+            return (1,)
+
+    monkeypatch.setattr(limits.psycopg, "connect", lambda *args, **kwargs: Connection())
+    PostgresRateLimiter("postgresql://user@db.example/site").hit("k", limit=20, window_seconds=3600, now=AT)
+    assert statements == ["set local statement_timeout = 3000", UPSERT]

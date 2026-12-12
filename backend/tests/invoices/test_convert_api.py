@@ -21,7 +21,8 @@ SAMPLE_NAMES = [
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("SESSION_SECRET", "test-only-secret")
     limiter = MemoryRateLimiter()
     app.dependency_overrides[invoices.get_limiter] = lambda: limiter
     app.dependency_overrides[invoices.get_now] = lambda: NOW
@@ -202,3 +203,11 @@ def test_uploads_stay_in_memory(client, monkeypatch):
 
 def test_only_post_is_accepted(client):
     assert client.get(URL).status_code == 405
+
+
+def test_without_a_session_secret_the_converter_refuses(client, monkeypatch, caplog):
+    monkeypatch.delenv("SESSION_SECRET")
+    with caplog.at_level(logging.ERROR, logger="app.invoices"):
+        response = client.post(URL, files=[upload(SAMPLES / "northbeam-nb-24117.pdf")])
+    assert error(response) == (503, {"code": "not_set_up", "message": "The converter isn't set up yet."})
+    assert [r.getMessage() for r in caplog.records] == ["Invoices: SESSION_SECRET isn't set, so conversions are refused."]

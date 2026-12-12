@@ -159,8 +159,13 @@ def _convert(
 async def convert(
     request: Request, limiter: RateLimiter = Depends(get_limiter), now: datetime = Depends(get_now),
 ) -> JSONResponse:
+    secret = os.environ.get("SESSION_SECRET", "")
+    if not secret:
+        # Without it the network key would be an unsalted hash of the address; the site's other half refuses too.
+        logger.error("Invoices: SESSION_SECRET isn't set, so conversions are refused.")
+        raise _refusal(503, "not_set_up", "The converter isn't set up yet.")
     uploads = await _uploads(request)
-    key = f"{ACTION}:{client_key(client_ip(request.headers), os.environ.get('SESSION_SECRET', ''))}"
+    key = f"{ACTION}:{client_key(client_ip(request.headers), secret)}"
     result = await run_in_threadpool(
         limiter.hit, key, limit=CONVERSIONS_PER_HOUR, window_seconds=WINDOW_SECONDS, now=now)
     if not result.allowed:
