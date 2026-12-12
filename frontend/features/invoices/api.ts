@@ -21,7 +21,8 @@ type Options = { fetchImpl?: typeof fetch; timeoutMs?: number };
 
 /**
  * Sends the PDFs to the converter and returns what it read. Fails with a ConvertError: the service's own words for
- * a limit, or BUSY_MESSAGE for anything else, including no answer within the timeout.
+ * a limit or for a converter that isn't set up, or BUSY_MESSAGE for anything else, including no answer within the
+ * timeout.
  */
 export async function convertInvoices(files: File[], opts: Options = {}): Promise<ConvertResponse> {
   const { fetchImpl = (input, init) => fetch(input, init), timeoutMs = 60_000 } = opts;
@@ -47,19 +48,23 @@ export async function convertInvoices(files: File[], opts: Options = {}): Promis
 async function send(fetchImpl: typeof fetch, body: FormData, signal: AbortSignal): Promise<ConvertResponse> {
   const response = await fetchImpl(CONVERT_URL, { method: "POST", body, signal });
   if (response.ok) return (await response.json()) as ConvertResponse;
-  const message = await serviceMessage(response);
+  const { code, message } = (await serviceDetail(response)) ?? {};
   if (message && response.status === 429) throw new ConvertError("rate_limited", message);
   if (message && (response.status === 400 || response.status === 413)) throw new ConvertError("limit", message);
+  // Trying again won't help a converter that's missing its secret, so the visitor is told what's wrong.
+  if (message && response.status === 503 && code === "not_set_up") throw new ConvertError("busy", message);
   // The platform refuses an oversized body itself, before the service sees it.
   if (response.status === 413) throw new ConvertError("limit", TOO_LARGE);
   throw new ConvertError("busy", BUSY_MESSAGE);
 }
 
-/** The service's `{ detail: { message } }`, or null when the answer came from somewhere else. */
-async function serviceMessage(response: Response): Promise<string | null> {
+/** The service's `{ detail: { code, message } }`, or null when the answer came from somewhere else. */
+async function serviceDetail(response: Response): Promise<{ code?: string; message: string } | null> {
   try {
-    const body = (await response.json()) as { detail?: { message?: unknown } } | null;
-    return typeof body?.detail?.message === "string" ? body.detail.message : null;
+    const body = (await response.json()) as { detail?: { code?: unknown; message?: unknown } } | null;
+    const detail = body?.detail;
+    if (typeof detail?.message !== "string") return null;
+    return { code: typeof detail.code === "string" ? detail.code : undefined, message: detail.message };
   } catch {
     return null;
   }

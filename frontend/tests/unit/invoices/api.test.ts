@@ -56,6 +56,13 @@ describe("convertInvoices", () => {
     expect([error.kind, error.message]).toEqual(["rate_limited", message]);
   });
 
+  it("a converter that isn't set up says so, in the service's words", async () => {
+    const message = "The converter isn't set up yet.";
+    const fetchImpl = vi.fn<typeof fetch>(async () => reply(503, { detail: { code: "not_set_up", message } }));
+    const error = await failure(convertInvoices([PDF], { fetchImpl }));
+    expect([error.kind, error.message]).toEqual(["busy", message]);
+  });
+
   it("a 413 from the platform, without the service's message, still says the files are too big", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => reply(413, "Request Entity Too Large"));
     const error = await failure(convertInvoices([PDF], { fetchImpl }));
@@ -68,6 +75,8 @@ describe("convertInvoices", () => {
   it.each([
     ["a server error", async () => reply(500, "Internal Server Error")],
     ["a 429 from the platform", async () => reply(429, "Too Many Requests")],
+    ["a 503 from the platform", async () => reply(503, "Service Unavailable")],
+    ["a 503 with some other code", async () => reply(503, { detail: { code: "other", message: "Elsewhere." } })],
     ["an answer that isn't JSON", async () => reply(200, "<html>")],
     ["a failed request", async () => Promise.reject(new TypeError("Failed to fetch"))],
   ])("%s means the converter is busy", async (_, respond) => {
