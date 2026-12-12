@@ -20,9 +20,14 @@ describe("Today's summaries", () => {
   });
 
   it("sums up the products running low", () => {
-    expect(lowSummary(6, 2)).toBe("2 will sell out within 3 days at the current pace.");
-    expect(lowSummary(6, 0)).toBe("None will sell out within 3 days.");
-    expect(lowSummary(0, 0)).toBe("Nothing is running low.");
+    expect(lowSummary(6, 2, 0)).toBe("2 will sell out within 3 days at the current pace.");
+    expect(lowSummary(6, 0, 0)).toBe("None will sell out within 3 days.");
+    expect(lowSummary(0, 0, 0)).toBe("Nothing is running low.");
+  });
+
+  it("a product with no stock reads as out of stock, apart from those about to sell out", () => {
+    expect(lowSummary(6, 2, 1)).toBe("1 is out of stock and 2 will sell out within 3 days.");
+    expect(lowSummary(6, 0, 3)).toBe("3 are out of stock.");
   });
 });
 

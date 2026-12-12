@@ -66,6 +66,18 @@ describe("Today", () => {
     expect(days).toEqual([...days].sort((a, b) => a - b));
   });
 
+  it("a product with no stock reads as out of stock, not as selling out soon", async () => {
+    const id = await createSandbox(db, NOW);
+    const before = (await getToday(db, id, NOW)).low;
+    expect(before).toMatchObject({ soon: 2, out: 0 });
+    const seller = before.rows.find((row) => sellsOutSoon(row.daysOfCover));
+    if (!seller) throw new Error("expected a product about to sell out");
+    await db.update(products).set({ stock: 0 }).where(and(eq(products.sandboxId, id), eq(products.id, seller.id)));
+
+    const { low } = await getToday(db, id, NOW);
+    expect(low).toMatchObject({ count: before.count, soon: 1, out: 1 });
+  });
+
   it("puts sold-out products first and products with no recent sales last", async () => {
     // New products have no sales at all, so their days of stock left are unknown.
     const product = { category: "Desk", colour: "#8a8f96", priceCents: 500, reorderPoint: 5 };

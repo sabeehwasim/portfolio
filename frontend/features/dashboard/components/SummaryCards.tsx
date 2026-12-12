@@ -30,7 +30,7 @@ export function SummaryCards({ toPack, low, sales }: Pick<TodayData, "toPack" | 
         title="Products running low"
         count={low.count}
         testId="low-count"
-        summary={lowSummary(low.count, low.soon)}
+        summary={lowSummary(low.count, low.soon, low.out)}
         href="/dashboard/demo/inventory?low=1"
         linkText="See what to reorder"
       />

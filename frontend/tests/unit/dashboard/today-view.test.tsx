@@ -49,6 +49,7 @@ const DATA: TodayData = {
   low: {
     count: 6,
     soon: 2,
+    out: 0,
     rows: [
       { id: 1, name: "2027 Weekly Planner", variant: "Sage", sku: "PLN-WEEKLY-SAGE", colour: "#8fa98a", stock: 4, reorderPoint: 25, daysOfCover: 1.2 },
       { id: 7, name: "Dot Grid Notebook A5", variant: "Black", sku: "NBK-DOT-A5-BLACK", colour: "#23262b", stock: 9, reorderPoint: 20, daysOfCover: 6.5 },
@@ -73,7 +74,7 @@ const DATA: TodayData = {
 const EMPTY: TodayData = {
   ...DATA,
   toPack: { count: 0, overdue: 0, dueToday: 0, rows: [] },
-  low: { count: 0, soon: 0, rows: [] },
+  low: { count: 0, soon: 0, out: 0, rows: [] },
 };
 
 function showToday(data: TodayData) {
@@ -106,6 +107,11 @@ describe("Today's screen", () => {
     for (const [name, href] of links) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
     }
+  });
+
+  it("says how many running-low products are already out of stock", () => {
+    showToday({ ...DATA, low: { ...DATA.low, soon: 1, out: 2 } });
+    expect(screen.getByText("2 are out of stock and 1 will sell out within 3 days.")).toBeInTheDocument();
   });
 
   it("labels ship-by in words, not colour alone", () => {

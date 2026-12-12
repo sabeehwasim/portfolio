@@ -27,7 +27,7 @@ export type LowRow = {
 export type TodayData = {
   today: string;
   toPack: { count: number; overdue: number; dueToday: number; rows: ToPackRow[] };
-  low: { count: number; soon: number; rows: LowRow[] };
+  low: { count: number; soon: number; out: number; rows: LowRow[] };
   sales: WeekSales;
 };
 
@@ -117,7 +117,9 @@ async function runningLow(db: Db, sandboxId: string, now: Date): Promise<TodayDa
     .sort(soonestToSellOut);
   return {
     count: low.length,
-    soon: low.filter((row) => sellsOutSoon(row.daysOfCover)).length,
+    // A product already out of stock is counted as out, not as about to sell out.
+    soon: low.filter((row) => row.stock > 0 && sellsOutSoon(row.daysOfCover)).length,
+    out: low.filter((row) => row.stock <= 0).length,
     rows: low.slice(0, LIST_LIMIT),
   };
 }

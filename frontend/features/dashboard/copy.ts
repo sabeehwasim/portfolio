@@ -26,9 +26,12 @@ export function packSummary(count: number, overdue: number, dueToday: number): s
   return "None are due today.";
 }
 
-/** The line under the "Products running low" count. */
-export function lowSummary(count: number, soon: number): string {
+/** The line under the "Products running low" count: those already out of stock, then those about to be. */
+export function lowSummary(count: number, soon: number, out: number): string {
   if (count === 0) return "Nothing is running low.";
+  const outText = `${out} ${out === 1 ? "is" : "are"} out of stock`;
+  if (out > 0 && soon > 0) return `${outText} and ${soon} will sell out within 3 days.`;
+  if (out > 0) return `${outText}.`;
   if (soon === 0) return "None will sell out within 3 days.";
   return `${soon} will sell out within 3 days at the current pace.`;
 }
