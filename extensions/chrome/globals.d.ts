@@ -49,12 +49,19 @@ interface ZipEntry {
 
 interface TableExportZip {
   crc32(bytes: Uint8Array): number;
-  zipStored(entries: ZipEntry[]): Uint8Array;
+  zipStored(entries: ZipEntry[]): Uint8Array<ArrayBuffer>;
 }
 
 interface TableExportXlsx {
   sheetName(name: string): string;
-  buildXlsx(table: TableData): Uint8Array;
+  buildXlsx(table: TableData): Uint8Array<ArrayBuffer>;
+}
+
+interface TableExportPanel {
+  /** The attribute on the panel's host element, whose tables are never listed. */
+  HOST_ATTRIBUTE: string;
+  /** Opens the panel, or closes it if it's open. */
+  toggle(): void;
 }
 
 interface TableExportApi {
@@ -63,6 +70,7 @@ interface TableExportApi {
   text: TableExportText;
   zip: TableExportZip;
   xlsx: TableExportXlsx;
+  panel: TableExportPanel;
 }
 
 // eslint-disable-next-line no-var

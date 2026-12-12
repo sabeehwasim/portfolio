@@ -11,7 +11,7 @@
   // The most text Excel keeps in one cell; a longer cell makes Excel call the file damaged.
   const MAX_CELL = 32_767;
   // Characters XML 1.0 can't carry, and halves of emoji cut apart.
-  const UNSAFE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const UNSAFE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
   /** @param {string} text */
   function escapeXml(text) {
@@ -43,7 +43,7 @@
 
   /**
    * @param {TableData} table
-   * @returns {Uint8Array}
+   * @returns {Uint8Array<ArrayBuffer>}
    */
   function buildXlsx(table) {
     const { rows, headerRows, columns } = table;

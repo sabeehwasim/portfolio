@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         "/tasks/demo",
         "/scraper/demo",
         "/forms/demo",
+        "/chrome-extension/sample",
       ],
     },
     sitemap: `${SITE.url}/sitemap.xml`,

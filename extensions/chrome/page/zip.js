@@ -29,7 +29,7 @@
   /**
    * A zip holding the entries, in the order given.
    * @param {ZipEntry[]} entries
-   * @returns {Uint8Array}
+   * @returns {Uint8Array<ArrayBuffer>}
    */
   function zipStored(entries) {
     const encoder = new TextEncoder();

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Table Export",
+  "version": "1.0.0",
+  "description": "Copies any table on a web page into Excel, Google Sheets or a CSV file.",
+  "minimum_chrome_version": "120",
+  "action": {
+    "default_title": "Table Export",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting"]
+}
