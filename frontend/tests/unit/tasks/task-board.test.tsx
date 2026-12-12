@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOARD_LIMITS, addCard, countCards, deleteCard, seedBoard } from "@/features/tasks/board";
 import { TaskBoard } from "@/features/tasks/components/TaskBoard";
 import { STORAGE_KEY } from "@/features/tasks/storage";
@@ -106,6 +106,30 @@ describe("the team board", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     expect(countCards(stored())).toBe(BOARD_LIMITS.cards);
     expect(titlesIn("To do")).not.toContain(SIZE_CHART);
+  });
+
+  it("moves on to the next day at midnight, and when the visitor comes back to the tab", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 12, 23, 59, 30));
+      render(<TaskBoard />);
+      const card = (column: string, title: string) =>
+        within(columnRegion(column)).getByRole("button", { name: title }).closest("li")!;
+      expect(within(card("To do", SIZE_CHART)).getByText("Due today")).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(31_000));
+      expect(within(card("To do", SIZE_CHART)).getByText("Overdue · 12 Dec")).toBeInTheDocument();
+      expect(within(card("Doing", "Count stock before the holiday rush")).getByText("Due today")).toBeInTheDocument();
+
+      // A sleeping laptop runs no timers: coming back to the tab catches the day up.
+      vi.setSystemTime(new Date(2026, 11, 14, 9, 0));
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(within(card("Doing", "Count stock before the holiday rush")).getByText("Overdue · 13 Dec")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("follows another tab", async () => {

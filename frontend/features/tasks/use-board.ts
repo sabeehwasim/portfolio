@@ -40,6 +40,7 @@ function createBoardStore() {
   let state: State | null = null;
   let storage: Storage | null = null;
   let undoCount = 0;
+  let midnight: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
 
   function read(): State {
@@ -71,6 +72,28 @@ function createBoardStore() {
     return true;
   }
 
+  /** The visitor's date moved on (past midnight, or while the tab was away): due dates count from the new day. */
+  function checkDay() {
+    const current = read();
+    const today = localToday();
+    if (today !== current.today) set({ ...current, today });
+  }
+
+  // A second past the next local midnight, so the clock has surely turned.
+  function armMidnight() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    midnight = setTimeout(() => {
+      checkDay();
+      armMidnight();
+    }, next.getTime() - now.getTime() + 1000);
+  }
+
+  // A sleeping device or a throttled tab can miss the timer: coming back to the tab catches up.
+  function onVisibility() {
+    if (document.visibilityState !== "hidden") checkDay();
+  }
+
   // Another tab saved: show its board. Anything that doesn't read as a board (a broken write, a removed key) is
   // ignored, and the Undo on offer goes, because it would bring back a board the other tab has moved on from.
   function onStorage(event: StorageEvent) {
@@ -85,13 +108,19 @@ function createBoardStore() {
       listeners.add(listener);
       if (listeners.size === 1) {
         window.addEventListener("storage", onStorage);
+        document.addEventListener("visibilitychange", onVisibility);
+        armMidnight();
         // Keep the board from the first visit, so the sample's due dates don't move on the next one.
         const current = read();
         if (current.notice !== "unsaved" && !saveBoard(storage, current.board)) set({ ...current, notice: "unsaved" });
       }
       return () => {
         listeners.delete(listener);
-        if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+        if (listeners.size === 0) {
+          window.removeEventListener("storage", onStorage);
+          document.removeEventListener("visibilitychange", onVisibility);
+          clearTimeout(midnight);
+        }
       };
     },
     move: (cardId: string, toColumnId: string, beforeCardId: string | null) =>
