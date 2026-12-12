@@ -20,6 +20,14 @@
   --color-dw-mark: #ffe15a;
   --color-dw-danger: #b42318;
   --color-dw-ok: #1e7a46;
+
+  /* Leavenly, the landing page demo's fictional brand: flour, rye, jar glass, linen blue, starter and peak. */
+  --color-lv-flour: #f2f3ee;
+  --color-lv-rye: #3b2a1e;
+  --color-lv-glass: #d5e4df;
+  --color-lv-linen: #2d4fa3;
+  --color-lv-starter: #f4ebd6;
+  --color-lv-peak: #e7b93e;
 }
 
 /*
@@ -28,6 +36,8 @@
  */
 @theme inline {
   --font-dw: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-lv-display: var(--font-young-serif), Georgia, serif;
+  --font-lv: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* The highlighter stroke behind Today's big counts. */
@@ -64,5 +74,17 @@ html {
   ::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* The landing demo's phone notification arriving: a short rise into place, only for visitors who allow motion. */
+@keyframes lv-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
