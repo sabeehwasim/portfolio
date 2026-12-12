@@ -26,12 +26,11 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.invoices.layouts import read_invoice
-from app.invoices.limits import (
-    ACTION, CONVERSIONS_PER_HOUR, WINDOW_SECONDS, RateLimiter, client_ip, client_key, limiter_from_env,
-)
+from app.invoices.limits import ACTION, CONVERSIONS_PER_HOUR, WINDOW_SECONDS
 from app.invoices.models import Invoice, Line
 from app.invoices.pdf_text import REFUSALS, Unreadable, read_pdf
 from app.invoices.workbook import build_workbook
+from app.limits import RateLimiter, client_ip, client_key, limiter_from_env
 
 MAX_FILES = 10
 MAX_TOTAL_BYTES = 4 * 1024 * 1024

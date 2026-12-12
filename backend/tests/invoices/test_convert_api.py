@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.invoices import router as invoices
-from app.invoices.limits import MemoryRateLimiter
+from app.limits import MemoryRateLimiter
 from app.main import app
 from tests.invoices.paths import FIXTURES, SAMPLES
 

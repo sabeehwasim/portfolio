@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import psycopg
 import pytest
 
-from app.invoices.limits import PostgresRateLimiter
+from app.limits import PostgresRateLimiter
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="needs TEST_DATABASE_URL")

@@ -4,8 +4,8 @@ from hashlib import sha256
 
 import pytest
 
-from app.invoices import limits
-from app.invoices.limits import (
+from app import limits
+from app.limits import (
     UPSERT, MemoryRateLimiter, PostgresRateLimiter, client_ip, client_key, limiter_from_env, network_key,
 )
 
@@ -59,23 +59,23 @@ def test_limiter_from_env(env, kind):
     assert isinstance(limiter_from_env(env), kind)
 
 
-def test_a_database_failure_lets_the_conversion_through(caplog):
+def test_a_database_failure_lets_the_request_through(caplog):
     limiter = PostgresRateLimiter("postgresql://nobody@127.0.0.1:9/x")
     assert limiter.hit("invoices-convert:abc", limit=20, window_seconds=3600, now=AT).allowed
-    assert "Invoices: the rate limit check failed (OperationalError)" in caplog.text
+    assert "Rate limits: the check failed (OperationalError)" in caplog.text
     assert "127.0.0.1" not in caplog.text and "nobody" not in caplog.text
 
 
 def test_a_deployed_service_without_a_database_warns_once(caplog):
-    with caplog.at_level(logging.WARNING, logger="app.invoices"):
+    with caplog.at_level(logging.WARNING, logger="app.limits"):
         limiter = limiter_from_env({"VERCEL": "1"})
     assert isinstance(limiter, MemoryRateLimiter)
     assert [r.getMessage() for r in caplog.records] == [
-        "Invoices: DATABASE_URL isn't set, so each server instance counts conversions on its own."]
+        "Rate limits: DATABASE_URL isn't set, so each server instance counts requests on its own."]
 
 
 def test_a_local_run_without_a_database_says_nothing(caplog):
-    with caplog.at_level(logging.WARNING, logger="app.invoices"):
+    with caplog.at_level(logging.WARNING, logger="app.limits"):
         limiter_from_env({})
     assert caplog.records == []
 
