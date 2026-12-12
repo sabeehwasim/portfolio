@@ -61,6 +61,7 @@ final class Plugin
         $settings = array_merge($defaults, $stored);
         $settings['week'] = array_merge($defaults['week'], is_array($settings['week']) ? $settings['week'] : []);
         $settings['special'] = is_array($settings['special']) ? $settings['special'] : [];
+        $settings['address'] = array_merge($defaults['address'], is_array($settings['address']) ? $settings['address'] : []);
         return $settings;
     }
 
@@ -87,6 +88,9 @@ final class Plugin
         }
         $name = $settings['business_name'] !== '' ? $settings['business_name'] : wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
         $data = StructuredData::build($settings, self::now(), $name, home_url('/'));
+        if ($data === null) {
+            return;
+        }
         echo '<script type="application/ld+json">' . wp_json_encode($data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . "</script>\n";
     }
 }

@@ -57,16 +57,25 @@ final class Schedule
     }
 
     /**
-     * The week's hours, Monday first: each day's key, its ranges, and whether it is today in the site's timezone.
+     * The week's hours, Monday first: each day's key, its ranges, whether it is today in the site's timezone, and a
+     * special day's label. Today's row has today's real hours: a special day's, with its label, when today is one.
      *
-     * @return array<int, array{key: string, ranges: array, today: bool}>
+     * @return array<int, array{key: string, ranges: array, today: bool, label: string}>
      */
     public function week(\DateTimeImmutable $now): array
     {
-        $today = self::dayOf($now->setTimezone($this->timezone)->format('Y-m-d'));
+        $date = $now->setTimezone($this->timezone)->format('Y-m-d');
+        $today = self::dayOf($date);
+        $special = $this->special[$date] ?? null;
         $week = [];
         foreach (self::DAYS as $key) {
-            $week[] = ['key' => $key, 'ranges' => $this->settings['week'][$key] ?? [], 'today' => $key === $today];
+            $isToday = $key === $today;
+            $week[] = [
+                'key' => $key,
+                'ranges' => $isToday && $special !== null ? $special['ranges'] : $this->settings['week'][$key] ?? [],
+                'today' => $isToday,
+                'label' => $isToday && $special !== null ? $special['label'] : '',
+            ];
         }
         return $week;
     }

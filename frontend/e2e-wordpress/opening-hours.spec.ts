@@ -13,6 +13,7 @@ const OPEN_OR_CLOSED = /^(Open now|Closed)/;
 type JsonLd = {
   "@type": string;
   name: string;
+  address: Record<string, string>;
   openingHoursSpecification: { dayOfWeek: string; opens: string; closes: string }[];
   specialOpeningHoursSpecification: Record<string, string>[];
 };
@@ -98,6 +99,10 @@ test("a special day closed today changes the badge", async ({ page }) => {
   await expect(badge(page)).toHaveText(/^Closed today: Stocktake/);
   await expect(badge(page)).toHaveClass(/is-closed/);
   await expect(specialDaysTable(page)).toContainText("Stocktake");
+  // The week's row for today gives today's real hours, with the reason, rather than the usual ones.
+  const todayRow = weekTable(page).locator('[aria-current="date"]');
+  await expect(todayRow).toContainText("Stocktake");
+  await expect(todayRow).toContainText("Closed");
 });
 
 test("a mistake is named, nothing is saved, and the form keeps what was typed", async ({ page }) => {
@@ -105,20 +110,24 @@ test("a mistake is named, nothing is saved, and the form keeps what was typed", 
   await page.goto(SETTINGS);
   const opens = page.getByLabel("Tuesday: opens at", { exact: true });
   const closes = page.getByLabel("Tuesday: closes at", { exact: true });
+  const street = page.getByLabel("Street address", { exact: true });
   await opens.fill("09:00");
   await closes.fill("09:00");
+  await street.fill("2 Larder Lane");
   await saveForm(page);
 
   await expect(page.getByText("Tuesday: the closing time is the same as the opening time.")).toBeVisible();
   await expect(page.getByText("Settings saved.")).toHaveCount(0);
   await expect(opens).toHaveValue("09:00");
   await expect(closes).toHaveValue("09:00");
+  await expect(street).toHaveValue("2 Larder Lane");
   expect(await status(page)).toEqual(before);
 
   // What was typed is shown once; the next visit shows what's saved.
   await page.goto(SETTINGS);
   await expect(opens).toHaveValue("07:30");
   await expect(closes).toHaveValue("16:00");
+  await expect(street).toHaveValue("1 Larder Lane");
   await page.goto("/visit-us/");
   await expect(weekTable(page).getByRole("row").filter({ hasText: "Tuesday" })).toContainText("07:30–16:00");
 });
@@ -177,6 +186,13 @@ test("the page tells Google the hours", async ({ page }) => {
 
   expect(data["@type"]).toBe("Bakery");
   expect(data.name).toBe("Larder Lane Bakery (demo)");
+  // Google uses a business's hours only with its address.
+  expect(data.address).toEqual({
+    "@type": "PostalAddress",
+    streetAddress: "1 Larder Lane",
+    addressLocality: "Exampleton",
+    addressCountry: "GB",
+  });
   expect(data.openingHoursSpecification.map((day) => day.dayOfWeek)).toEqual(
     ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => `https://schema.org/${day}`),
   );

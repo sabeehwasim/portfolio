@@ -29,7 +29,10 @@ final class Render
                 $today ? ' class="is-today" aria-current="date"' : '',
                 esc_html(self::weekday($i)),
                 $today ? ' <span class="sw-opening-hours__today">' . esc_html__('Today', 'sw-opening-hours') . '</span>' : '',
-                esc_html(self::ranges($day['ranges']))
+                // Today's special day shows like a row of the special days: its label, then its hours.
+                $day['label'] === ''
+                    ? esc_html(self::ranges($day['ranges']))
+                    : '<span class="sw-opening-hours__label">' . esc_html($day['label']) . '</span><span class="sw-opening-hours__times">' . esc_html(self::ranges($day['ranges'])) . '</span>'
             );
         }
         $html = sprintf(

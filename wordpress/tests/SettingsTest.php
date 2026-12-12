@@ -55,6 +55,7 @@ function test_defaults()
         'special' => [],
         'business_name' => '',
         'business_type' => 'LocalBusiness',
+        'address' => ['street' => '', 'locality' => '', 'region' => '', 'postcode' => '', 'country' => ''],
         'structured_data' => true,
     ], Settings::defaults());
     assert_same(hours(), Settings::defaults(), 'the tests\' hours() helper');
@@ -75,7 +76,18 @@ function test_valid_input_is_kept_and_normalised()
             'tue' => ['ranges' => [['from' => '09:00', 'to' => '17:00']]],
             'sat' => open_day('18:00', '02:00'),
         ],
-        ['business_name' => "  Larder \t Lane  ", 'business_type' => 'Bakery', 'structured_data' => '']
+        [
+            'business_name' => "  Larder \t Lane  ",
+            'business_type' => 'Bakery',
+            'address' => [
+                'street' => " 1 Larder\nLane <b>",
+                'locality' => 'Exampleton',
+                'region' => '',
+                'postcode' => '  EX1   1AA ',
+                'country' => 'GB',
+            ],
+            'structured_data' => '',
+        ]
     ));
     assert_same([], $result['errors']);
     assert_same([
@@ -91,6 +103,7 @@ function test_valid_input_is_kept_and_normalised()
         'special' => [],
         'business_name' => 'Larder Lane',
         'business_type' => 'Bakery',
+        'address' => ['street' => '1 Larder Lane', 'locality' => 'Exampleton', 'region' => '', 'postcode' => 'EX1 1AA', 'country' => 'GB'],
         'structured_data' => false,
     ], $result['value']);
 }
@@ -261,15 +274,20 @@ function test_fields_of_the_wrong_shape_count_as_blank()
         'special' => [['date' => ['2026-12-25'], 'label' => ['Christmas']], 'x'],
         'business_name' => ['Larder Lane'],
         'business_type' => 'Bakery',
+        'address' => ['street' => ['1 Larder Lane'], 'locality' => 7],
     ]);
     assert_same([
         "Tuesday: the opening time isn't a time.",
         "Tuesday: the closing time isn't a time.",
         "Wednesday: the opening time isn't a time.",
     ], $result['errors']);
-    $result = sanitized(['week' => 'x', 'special' => 'x', 'business_type' => 'Bakery']);
+    assert_same(blank_address(), $result['value']['address'], 'an address with fields of the wrong shape');
+    $result = sanitized(['week' => 'x', 'special' => 'x', 'business_type' => 'Bakery', 'address' => 'x']);
     assert_same([], $result['errors']);
-    assert_same(['week' => closed_week(), 'special' => [], 'business_name' => '', 'business_type' => 'Bakery', 'structured_data' => false], $result['value']);
+    assert_same(
+        ['week' => closed_week(), 'special' => [], 'business_name' => '', 'business_type' => 'Bakery', 'address' => blank_address(), 'structured_data' => false],
+        $result['value']
+    );
 }
 
 function test_the_messages_can_be_translated()

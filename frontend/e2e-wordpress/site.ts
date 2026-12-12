@@ -60,6 +60,11 @@ export function bakery(today: string): Record<string, string> {
   const fields: Record<string, string> = {
     "sw_opening_hours[business_name]": "",
     "sw_opening_hours[business_type]": "Bakery",
+    "sw_opening_hours[address][street]": "1 Larder Lane",
+    "sw_opening_hours[address][locality]": "Exampleton",
+    "sw_opening_hours[address][region]": "",
+    "sw_opening_hours[address][postcode]": "",
+    "sw_opening_hours[address][country]": "GB",
     "sw_opening_hours[structured_data]": "1",
   };
   for (const { key, opens, closes } of BAKERY_WEEK) {

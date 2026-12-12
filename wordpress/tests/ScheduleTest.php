@@ -101,6 +101,27 @@ function test_nothing_open_in_the_next_week_has_no_next_opening()
     assert_same(closed_until(null), status_at(schedule_for(hours(closed_week())), london('2027-01-12 10:00')));
 }
 
+function test_todays_row_in_the_week_is_todays_special_day()
+{
+    $special = [
+        ['date' => '2027-01-14', 'label' => 'Stocktake', 'ranges' => []],
+        ['date' => '2027-01-15', 'label' => 'Short day', 'ranges' => [['10:00', '14:00']]],
+    ];
+    $schedule = schedule_for(hours([], $special));
+    // Thursday 14 January is closed for the stocktake: today's row says so, with the label.
+    $week = $schedule->week(london('2027-01-14 10:00'));
+    assert_same([], $week[3]['ranges']);
+    assert_same('Stocktake', $week[3]['label']);
+    // Friday keeps its usual hours that day: only today's row follows a special day.
+    assert_same([['09:00', '17:00']], $week[4]['ranges']);
+    assert_same('', $week[4]['label']);
+    // On Friday, today's row has the short day's own hours.
+    $friday = $schedule->week(london('2027-01-15 10:00'));
+    assert_same([['10:00', '14:00']], $friday[4]['ranges']);
+    assert_same('Short day', $friday[4]['label']);
+    assert_same([['09:00', '17:00']], $friday[3]['ranges']);
+}
+
 function test_spring_forward_keeps_wall_clock_times()
 {
     // Sunday 28 March 2027: London's clocks go from 01:00 GMT to 02:00 BST.
@@ -138,6 +159,8 @@ function test_week_starts_on_monday_and_marks_today()
     assert_same([false, false, false, true, false, false, false], array_column($week, 'today'));
     assert_same([['09:00', '12:30'], ['13:30', '17:00']], $week[1]['ranges']);
     assert_same([], $week[5]['ranges']);
+    // An ordinary day has no label.
+    assert_same('', $week[3]['label']);
     // 23:30 on Thursday in New York is already Friday in London.
     $late = $schedule->week(new \DateTimeImmutable('2027-01-14 23:30', new \DateTimeZone('America/New_York')));
     assert_same('fri', array_column(array_filter($late, function (array $day): bool {

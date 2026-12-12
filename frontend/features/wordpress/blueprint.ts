@@ -18,8 +18,9 @@ export function pluginSource(env: Record<string, string | undefined>): PluginSou
     : { kind: "git", ref: "main", refType: "branch" };
 }
 
-// Saves the bakery's hours (closed on Mondays; special days 3 and 10 days from today in the site's timezone) and
-// adds the "Visit us" page: the status block, a paragraph, the hours block, then the shortcodes in classic content.
+// Saves the bakery's hours (closed on Mondays; special days 3 and 10 days from today in the site's timezone) and its
+// made-up address, and adds the "Visit us" page: the status block, a paragraph, the hours block, then the shortcodes
+// in classic content.
 const SETUP = `<?php
 require_once '/wordpress/wp-load.php';
 
@@ -44,6 +45,7 @@ update_option('sw_opening_hours', [
     ],
     'business_name' => '',
     'business_type' => 'Bakery',
+    'address' => ['street' => '1 Larder Lane', 'locality' => 'Exampleton', 'region' => '', 'postcode' => '', 'country' => 'GB'],
     'structured_data' => true,
 ]);
 

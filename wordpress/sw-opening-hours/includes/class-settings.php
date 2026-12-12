@@ -30,6 +30,9 @@ final class Settings
     const MAX_SPECIAL = 40;
     const MAX_LABEL = 60;
 
+    /** The parts of the business's address, for search engines: all optional; the street and town make it usable. */
+    const ADDRESS = ['street', 'locality', 'region', 'postcode', 'country'];
+
     /** The mistakes' messages; the settings page passes its translations, with the same keys. */
     const ENGLISH = [
         'days' => self::DAYS,
@@ -58,6 +61,7 @@ final class Settings
             'special' => [],
             'business_name' => '',
             'business_type' => 'LocalBusiness',
+            'address' => array_fill_keys(self::ADDRESS, ''),
             'structured_data' => true,
         ];
     }
@@ -157,6 +161,7 @@ final class Settings
                 'special' => $special,
                 'business_name' => self::plainText($input['business_name'] ?? ''),
                 'business_type' => $type,
+                'address' => self::address($input['address'] ?? null),
                 'structured_data' => !empty($input['structured_data']),
             ],
             'errors' => [],
@@ -233,6 +238,16 @@ final class Settings
         }
         $value = preg_replace('/\s+/u', ' ', strip_tags($value));
         return trim(preg_replace('/[\x00-\x1F\x7F]/u', '', $value));
+    }
+
+    /** The posted address as plain text, each part; anything missing or of the wrong shape is blank. */
+    private static function address($input): array
+    {
+        $address = [];
+        foreach (self::ADDRESS as $part) {
+            $address[$part] = is_array($input) ? self::plainText($input[$part] ?? '') : '';
+        }
+        return $address;
     }
 
     private static function arrayAt(array $array, $key): array

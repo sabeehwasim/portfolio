@@ -167,13 +167,25 @@ final class Admin
                             </select>
                         </td>
                     </tr>
+                    <?php foreach (self::addressFields() as $part => [$label, $help]) : ?>
+                        <tr>
+                            <th scope="row"><label for="sw-address-<?php echo esc_attr($part); ?>"><?php echo esc_html($label); ?></label></th>
+                            <td>
+                                <input type="text" class="regular-text" id="sw-address-<?php echo esc_attr($part); ?>" name="<?php echo esc_attr(self::name('address', $part)); ?>" value="<?php echo esc_attr($form['address'][$part]); ?>"<?php echo $help === '' ? '' : ' aria-describedby="sw-address-' . esc_attr($part) . '-help"'; ?>>
+                                <?php if ($help !== '') : ?>
+                                    <p class="description" id="sw-address-<?php echo esc_attr($part); ?>-help"><?php echo esc_html($help); ?></p>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
                     <tr>
                         <th scope="row"><?php echo esc_html__('Search engines', 'sw-opening-hours'); ?></th>
                         <td>
                             <label>
-                                <input type="checkbox" name="<?php echo esc_attr(self::name('structured_data')); ?>" value="1" <?php checked($form['structured_data']); ?>>
+                                <input type="checkbox" name="<?php echo esc_attr(self::name('structured_data')); ?>" value="1" <?php checked($form['structured_data']); ?> aria-describedby="sw-structured-data-help">
                                 <?php echo esc_html__('Tell search engines your hours on the pages that show them (structured data)', 'sw-opening-hours'); ?>
                             </label>
+                            <p class="description" id="sw-structured-data-help"><?php echo esc_html__('Search engines use the hours once the street address and the town or city are filled in.', 'sw-opening-hours'); ?></p>
                         </td>
                     </tr>
                 </table>
@@ -306,6 +318,7 @@ final class Admin
             'special' => $special,
             'business_name' => $settings['business_name'],
             'business_type' => $settings['business_type'],
+            'address' => $settings['address'],
             'structured_data' => (bool) $settings['structured_data'],
         ];
     }
@@ -343,6 +356,9 @@ final class Admin
             'special' => $special,
             'business_name' => $text($input, 'business_name'),
             'business_type' => $text($input, 'business_type'),
+            'address' => array_combine(Settings::ADDRESS, array_map(function (string $part) use ($text, $input): string {
+                return $text($input['address'] ?? null, $part);
+            }, Settings::ADDRESS)),
             'structured_data' => !empty($input['structured_data']),
         ];
     }
@@ -371,6 +387,18 @@ final class Admin
     }
 
     /** The business types, as schema.org names them, with the names shown in the list. */
+    /** The address's parts in the order the form shows them: each one's label and help text. */
+    private static function addressFields(): array
+    {
+        return [
+            'street' => [__('Street address', 'sw-opening-hours'), ''],
+            'locality' => [__('Town or city', 'sw-opening-hours'), ''],
+            'region' => [__('County, state or region', 'sw-opening-hours'), __('If your country uses one in addresses.', 'sw-opening-hours')],
+            'postcode' => [__('Postcode', 'sw-opening-hours'), ''],
+            'country' => [__('Country', 'sw-opening-hours'), __('The two-letter code is best, such as GB or US.', 'sw-opening-hours')],
+        ];
+    }
+
     private static function types(): array
     {
         $labels = [

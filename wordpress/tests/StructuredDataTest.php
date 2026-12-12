@@ -18,8 +18,17 @@ function closed_on(string $date): array
     return ['date' => $date, 'label' => 'Closed', 'ranges' => []];
 }
 
-function json_ld(array $settings, string $now = '2026-12-12 10:00'): array
+/** The demo bakery's address, which every test below has unless it sets its own. */
+function bakery_address(): array
 {
+    return ['street' => '1 Larder Lane', 'locality' => 'Exampleton', 'region' => '', 'postcode' => '', 'country' => 'GB'];
+}
+
+function json_ld(array $settings, string $now = '2026-12-12 10:00'): ?array
+{
+    if ($settings['address'] === blank_address()) {
+        $settings['address'] = bakery_address();
+    }
     return StructuredData::build($settings, london($now), 'Larder Lane Bakery', 'https://example.com/');
 }
 
@@ -32,6 +41,7 @@ function test_week_ranges_become_opening_hours_specifications()
         '@type' => 'Bakery',
         'name' => 'Larder Lane Bakery',
         'url' => 'https://example.com/',
+        'address' => ['@type' => 'PostalAddress', 'streetAddress' => '1 Larder Lane', 'addressLocality' => 'Exampleton', 'addressCountry' => 'GB'],
         'openingHoursSpecification' => [
             weekly('Monday', '09:00', '17:00'),
             weekly('Tuesday', '09:00', '12:30'),
@@ -40,6 +50,33 @@ function test_week_ranges_become_opening_hours_specifications()
     ], json_ld($settings));
     // Closed every day: no hours to give, rather than an empty list.
     assert_same(false, array_key_exists('openingHoursSpecification', json_ld(hours(closed_week()))));
+}
+
+function test_the_address_is_a_postal_address_without_its_empty_parts()
+{
+    $settings = hours();
+    $settings['address'] = ['street' => '1 Larder Lane', 'locality' => 'Exampleton', 'region' => 'Wessex', 'postcode' => 'EX1 1AA', 'country' => ''];
+    assert_same([
+        '@type' => 'PostalAddress',
+        'streetAddress' => '1 Larder Lane',
+        'addressLocality' => 'Exampleton',
+        'addressRegion' => 'Wessex',
+        'postalCode' => 'EX1 1AA',
+    ], json_ld($settings)['address']);
+}
+
+function test_without_a_street_address_and_town_search_engines_get_nothing()
+{
+    // Google needs the address to use the hours, so the plugin gives nothing rather than an item it would refuse.
+    $settings = hours();
+    foreach (['street', 'locality'] as $missing) {
+        $settings['address'] = bakery_address();
+        $settings['address'][$missing] = '';
+        assert_same(null, StructuredData::build($settings, london('2026-12-12 10:00'), 'Larder Lane Bakery', 'https://example.com/'), $missing);
+    }
+    // Settings saved before the plugin had an address.
+    unset($settings['address']);
+    assert_same(null, StructuredData::build($settings, london('2026-12-12 10:00'), 'Larder Lane Bakery', 'https://example.com/'), 'no address');
 }
 
 function test_an_overnight_range_closes_after_midnight()

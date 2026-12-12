@@ -17,7 +17,7 @@ Opening Hours is for shops, cafés and salons that want their hours on their own
 * **Special days**: bank holidays, stocktakes, late openings. Closed, or open with their own hours. Days that have passed are removed when you next save.
 * **Opening hours block**, or `[opening_hours]`: the week from Monday with today marked, then the special days in the next 30 days.
 * **Open now block**, or `[open_now]`: "Open now · closes at 17:30", "Closed · opens at 08:00 tomorrow", "Closed today: Stocktake · opens at 09:00 on Thursday". It checks again in the visitor's browser, so a cached page doesn't say you're open after you've closed.
-* **Search engines**: pages that show the hours also give them to search engines as structured data (schema.org), special days included. You can turn this off.
+* **Search engines**: pages that show the hours also give them to search engines as structured data (schema.org), special days included, once you add your street address and town. You can turn this off.
 
 It uses the timezone and time format from Settings → General, and your hours stay put when the clocks change in spring and autumn.
 

@@ -24,8 +24,15 @@ function hours(array $week = [], array $special = []): array
         'special' => $special,
         'business_name' => '',
         'business_type' => 'LocalBusiness',
+        'address' => blank_address(),
         'structured_data' => true,
     ];
+}
+
+/** The address as the settings store it before the owner fills it in. */
+function blank_address(): array
+{
+    return ['street' => '', 'locality' => '', 'region' => '', 'postcode' => '', 'country' => ''];
 }
 
 /** A week with every day closed. */
