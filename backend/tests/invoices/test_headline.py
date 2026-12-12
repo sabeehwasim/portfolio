@@ -151,3 +151,26 @@ def test_only_the_first_two_pages_are_searched():
     pages = [PageText(n, 612.0, [TextLine([Word("Page", 0, 0, 0.0)], 0.0)]) for n in (1, 2)]
     pages.append(PageText(3, 612.0, [TextLine([Word("Total", 0, 0, 0.0), Word("$5.00", 0, 0, 0.0)], 0.0)]))
     assert read(PdfText(pages), "x.pdf").status == "not_read"
+
+
+@pytest.mark.parametrize("lines, total", [
+    (["Subtotal: $12.50", "Total: $1.375"], D("1.375")),
+    (["Zwischensumme: 12,50 €", "Total: €1.375"], D("1375")),
+    (["Total: $1.375"], D("1375")),
+])
+def test_a_lone_three_decimal_total_follows_the_invoice_decimal_style(lines, total):
+    assert headline_fields(lines).total == total
+
+
+@pytest.mark.parametrize("date_line, total_line, noted", [
+    ("Invoice date: 03/04/2026", "Total £10.00", True),
+    ("Invoice date: 03/04/2026", "Total €10,00", True),
+    ("Invoice date: 03/04/2026", "Total 10.00", True),
+    ("Invoice date: 03/04/2026", "Total $10.00", False),
+    ("Invoice date: 13/04/2026", "Total £10.00", False),
+])
+def test_an_ambiguous_slashed_date_gets_a_note_unless_the_invoice_is_in_dollars(date_line, total_line, noted):
+    inv = read(pdf_of("Invoice No. 55", date_line, total_line), "x.pdf")
+    note = "The date “03/04/2026” was read month first, as 4 Mar 2026; it could also be 3 Apr 2026."
+    assert (note in inv.notes) == noted
+    assert inv.invoice_date == (date(2026, 3, 4) if "03/04" in date_line else date(2026, 4, 13))

@@ -18,6 +18,7 @@ LAYOUT = Layout(
     header={"Invoice No.": "number", "Invoice date": "invoice_date", "Due date": "due_date"},
     totals={"Net amount": "subtotal", "VAT": "tax", "Shipping": "fees", "Total amount": "total"},
     stop=("Net amount",),
+    decimal_mark=",",
 )
 NAME = LAYOUT.name
 

@@ -25,8 +25,8 @@ LAYOUT = Layout(
 NAME = LAYOUT.name
 
 
-def _shipment(number: int, cells: dict[str, str]) -> Line | None:
-    amount = parse_number(cells.get("amount", ""))
+def _shipment(number: int, cells: dict[str, str], decimal_mark: str = ".") -> Line | None:
+    amount = parse_number(cells.get("amount", ""), decimal_mark)
     if amount is None:
         return None
     return Line(
@@ -34,7 +34,7 @@ def _shipment(number: int, cells: dict[str, str]) -> Line | None:
         description=cells.get("route", ""),
         amount=amount,
         item_code=cells.get("code") or None,
-        quantity=parse_number(cells.get("weight", "")),
+        quantity=parse_number(cells.get("weight", ""), decimal_mark),
         unit="kg",
         date=parse_date(cells.get("date", "")),
     )

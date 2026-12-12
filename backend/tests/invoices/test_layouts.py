@@ -92,3 +92,11 @@ def test_other_suppliers_are_not_a_known_layout():
     inv = convert(FIXTURES / "other-labelled.pdf")
     assert (inv.supplier, inv.lines) == (None, [])
     assert inv.status == "partly_read"
+
+
+def test_a_known_layout_reads_a_lone_three_decimal_quantity_its_own_way():
+    from app.invoices.layouts.table import product_line
+
+    us = product_line(1, {"amount": "$5.50", "quantity": "1.375", "unit_price": "$4.00"}, ".")
+    de = product_line(1, {"amount": "5,50 €", "quantity": "1.000", "unit_price": "0,0055 €"}, ",")
+    assert (us.quantity, de.quantity) == (D("1.375"), D("1000"))

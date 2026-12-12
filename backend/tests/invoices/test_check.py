@@ -1,4 +1,7 @@
+from datetime import date
 from decimal import Decimal as D
+
+import pytest
 
 from app.invoices.check import check_invoice
 from app.invoices.models import Invoice, Line
@@ -6,8 +9,8 @@ from app.invoices.models import Invoice, Line
 
 def invoice(lines, subtotal, total, tax=None, fees=None):
     return Invoice(
-        file="a.pdf", supplier="Northbeam Packaging Co.", currency="USD",
-        subtotal=subtotal, tax=tax, fees=fees, total=total, lines=lines,
+        file="a.pdf", supplier="Northbeam Packaging Co.", currency="USD", number="NB-24117",
+        invoice_date=date(2026, 12, 1), subtotal=subtotal, tax=tax, fees=fees, total=total, lines=lines,
     )
 
 
@@ -62,3 +65,22 @@ def test_notes_already_made_while_reading_still_flag_the_invoice():
     unread = invoice([Line(1, "A", D("10.00"))], D("10.00"), D("10.00"))
     unread.notes.append("The date “31/31/2026” couldn't be read.")
     assert check_invoice(unread).status == "check"
+
+
+@pytest.mark.parametrize("missing, note", [
+    ("number", "Couldn't find the invoice number."),
+    ("invoice_date", "Couldn't find the invoice date."),
+    ("subtotal", "Couldn't find the subtotal."),
+])
+def test_a_known_invoice_missing_its_number_date_or_subtotal_is_checked(missing, note):
+    incomplete = invoice([Line(1, "A", D("10.00"))], D("10.00"), D("10.00"))
+    setattr(incomplete, missing, None)
+    checked = check_invoice(incomplete)
+    assert (checked.status, checked.notes) == ("check", [note])
+
+
+def test_an_unreadable_date_is_not_also_called_missing():
+    unreadable = invoice([Line(1, "A", D("10.00"))], D("10.00"), D("10.00"))
+    unreadable.invoice_date = None
+    unreadable.notes.append("The date “31/31/2026” couldn't be read.")
+    assert check_invoice(unreadable).notes == ["The date “31/31/2026” couldn't be read."]

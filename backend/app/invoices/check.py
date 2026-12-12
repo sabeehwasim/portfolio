@@ -32,6 +32,14 @@ def check_invoice(invoice: Invoice) -> Invoice:
         invoice.status = "check"
         return invoice
 
+    # A known layout always prints these; one that can't be found means the page isn't what it seems.
+    if invoice.number is None:
+        invoice.notes.append("Couldn't find the invoice number.")
+    if invoice.invoice_date is None and not any(note.startswith("The date “") for note in invoice.notes):
+        invoice.notes.append("Couldn't find the invoice date.")
+    if invoice.subtotal is None:
+        invoice.notes.append("Couldn't find the subtotal.")
+
     for line in invoice.lines:
         if line.quantity is None or line.unit_price is None:
             continue

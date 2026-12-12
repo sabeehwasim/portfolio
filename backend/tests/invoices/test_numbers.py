@@ -3,6 +3,7 @@ from decimal import Decimal as D
 
 import pytest
 
+from app.invoices import numbers
 from app.invoices.numbers import currency_of, format_money, parse_date, parse_number, read_date_field
 
 
@@ -66,3 +67,29 @@ def test_read_date_field_notes_a_date_it_cannot_read():
     assert read_date_field(None, notes) is None and notes == []
     assert read_date_field("31/31/2026", notes) is None
     assert notes == ["The date “31/31/2026” couldn't be read."]
+
+
+@pytest.mark.parametrize("text, mark, value", [
+    ("1.375", ".", D("1.375")), ("1.375", ",", D("1375")), ("1.375", None, D("1375")),
+    ("1,375", ",", D("1.375")), ("1,375", ".", D("1375")), ("$1,234.50", ",", D("1234.50")),
+])
+def test_a_lone_three_decimal_number_follows_the_invoice_decimal_style(text, mark, value):
+    assert parse_number(text, decimal_mark=mark) == value
+
+
+@pytest.mark.parametrize("texts, mark", [
+    (["Subtotal 1,234.50", "Tax 98.76"], "."),
+    (["Summe 1.234,50 €", "Versand 4,90 €"], ","),
+    (["Datum 31.12.2026", "Menge 1.375"], None),
+    (["Total 12.50", "Gesamt 7,50"], None),
+])
+def test_the_decimal_mark_comes_from_the_invoice_other_amounts(texts, mark):
+    assert numbers.decimal_mark_of(texts) == mark
+
+
+@pytest.mark.parametrize("text, other", [
+    ("03/04/2026", date(2026, 4, 3)), ("13/04/2026", None), ("04/04/2026", None), ("2026-04-03", None),
+    ("3 Apr 2026", None),
+])
+def test_a_slashed_date_with_both_parts_twelve_or_under_could_be_another_date(text, other):
+    assert numbers.ambiguous_slashed(text) == other

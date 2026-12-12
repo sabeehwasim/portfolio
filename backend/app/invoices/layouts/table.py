@@ -39,6 +39,8 @@ class Layout:
     totals: dict[str, str]
     stop: tuple[str, ...]
     default_tax: Decimal | None = None
+    # How the layout writes decimals, which settles a lone `1.375`: "." for the US suppliers, "," for German ones.
+    decimal_mark: str = "."
 
     @property
     def labels(self) -> list[str]:
@@ -142,14 +144,14 @@ def labelled_values(lines: Iterable[TextLine], labels: dict[str, str]) -> dict[s
     return values
 
 
-def amount_in(value: str | None) -> Decimal | None:
+def amount_in(value: str | None, decimal_mark: str | None = None) -> Decimal | None:
     """The amount at the end of a totals line: its last word, or its last two (`1.771,00 €`)."""
     if not value:
         return None
     words = value.split(" ")
-    amount = parse_number(words[-1])
+    amount = parse_number(words[-1], decimal_mark)
     if amount is None and len(words) >= 2:
-        amount = parse_number(" ".join(words[-2:]))
+        amount = parse_number(" ".join(words[-2:]), decimal_mark)
     return amount
 
 
@@ -167,7 +169,7 @@ def layout_matches(layout: Layout, pdf: PdfText) -> bool:
     return layout.name in pdf.text(pages=1) and _header_index(first, layout.labels) is not None
 
 
-RowReader = Callable[[int, dict[str, str]], Line | None]
+RowReader = Callable[[int, dict[str, str], str], Line | None]
 
 
 def read_layout(layout: Layout, pdf: PdfText, file: str, to_line: RowReader) -> Invoice:
@@ -181,7 +183,7 @@ def read_layout(layout: Layout, pdf: PdfText, file: str, to_line: RowReader) -> 
     invoice.due_date = read_date_field(fields.get("due_date"), invoice.notes)
 
     for row in read_table(pdf, layout.columns, layout.stop):
-        line = to_line(len(invoice.lines) + 1, row.cells)
+        line = to_line(len(invoice.lines) + 1, row.cells, layout.decimal_mark)
         if line is None:
             printed = " ".join(text for text in row.cells.values() if text)
             invoice.notes.append(f"A table row couldn't be read: “{printed}”.")
@@ -189,18 +191,18 @@ def read_layout(layout: Layout, pdf: PdfText, file: str, to_line: RowReader) -> 
             invoice.lines.append(line)
 
     totals = labelled_values(_totals_lines(pdf, layout.stop), layout.totals)
-    invoice.subtotal = amount_in(totals.get("subtotal"))
-    invoice.tax = amount_in(totals.get("tax"))
+    invoice.subtotal = amount_in(totals.get("subtotal"), layout.decimal_mark)
+    invoice.tax = amount_in(totals.get("tax"), layout.decimal_mark)
     if invoice.tax is None:
         invoice.tax = layout.default_tax
-    invoice.fees = amount_in(totals.get("fees"))
-    invoice.total = amount_in(totals.get("total"))
+    invoice.fees = amount_in(totals.get("fees"), layout.decimal_mark)
+    invoice.total = amount_in(totals.get("total"), layout.decimal_mark)
     return invoice
 
 
-def product_line(number: int, cells: dict[str, str]) -> Line | None:
+def product_line(number: int, cells: dict[str, str], decimal_mark: str = ".") -> Line | None:
     """A goods line: item code, description, quantity, unit price and amount."""
-    amount = parse_number(cells.get("amount", ""))
+    amount = parse_number(cells.get("amount", ""), decimal_mark)
     if amount is None:
         return None
     return Line(
@@ -208,6 +210,6 @@ def product_line(number: int, cells: dict[str, str]) -> Line | None:
         description=cells.get("description", ""),
         amount=amount,
         item_code=cells.get("code") or None,
-        quantity=parse_number(cells.get("quantity", "")),
-        unit_price=parse_number(cells.get("unit_price", "")),
+        quantity=parse_number(cells.get("quantity", ""), decimal_mark),
+        unit_price=parse_number(cells.get("unit_price", ""), decimal_mark),
     )

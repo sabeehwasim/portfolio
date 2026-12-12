@@ -2,6 +2,8 @@
 
 import re
 import unicodedata
+from collections import Counter
+from collections.abc import Iterable
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -31,6 +33,10 @@ _DAY_MONTH_YEAR = re.compile(r"(\d{1,2}) ([A-Za-z]+)\.? (\d{4})")
 _MONTH_DAY_YEAR = re.compile(r"([A-Za-z]+)\.? (\d{1,2}),? (\d{4})")
 _DOTTED = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
 _SLASHED = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+# A figure with exactly two decimals after its last mark, standing alone (not part of a date or a longer number): that
+# mark is how the document writes decimals. Thousands before it may be grouped with the other mark.
+_DECIMAL_EVIDENCE = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,]\d{3})*([.,])\d{2}(?!\d|[.,]\d)")
+_SHORT_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
 def _clean(text: str) -> str:
@@ -41,8 +47,11 @@ def _grouped(groups: list[str]) -> bool:
     return all(len(group) == 3 for group in groups[1:]) and all(groups)
 
 
-def parse_number(text: str) -> Decimal | None:
-    """Read an amount or quantity such as `$1,234.56`, `1.234,56 €` or `(21.60)`."""
+def parse_number(text: str, decimal_mark: str | None = None) -> Decimal | None:
+    """Read an amount or quantity such as `$1,234.56`, `1.234,56 €` or `(21.60)`.
+
+    A lone mark before exactly three digits (`1.375`, `1,375`) groups thousands, unless `decimal_mark` says the
+    document writes its decimals with that mark."""
     value = _CURRENCY_MARKS.sub("", _clean(text)).replace(" ", "")
     negative = False
     if value.startswith("(") and value.endswith(")"):
@@ -73,7 +82,7 @@ def parse_number(text: str) -> Decimal | None:
             whole, tail = parts
             if not whole or not tail:
                 return None
-            if len(tail) == 3 and 1 <= len(whole) <= 3 and whole != "0":
+            if len(tail) == 3 and 1 <= len(whole) <= 3 and whole != "0" and mark != decimal_mark:
                 digits = whole + tail
             else:
                 digits = whole + "." + tail
@@ -111,6 +120,32 @@ def parse_date(text: str) -> date | None:
             return _valid(int(match[3]), second, first)
         return _valid(int(match[3]), first, second)
     return None
+
+
+def decimal_mark_of(texts: Iterable[str]) -> str | None:
+    """The decimal mark most of a document's two-decimal figures use: `.` for `1,234.50`, `,` for `1.234,50`. None
+    when none say, or they split evenly."""
+    votes = Counter(match[1] for text in texts for match in _DECIMAL_EVIDENCE.finditer(_clean(text)))
+    if votes["."] == votes[","]:
+        return None
+    return "." if votes["."] > votes[","] else ","
+
+
+def ambiguous_slashed(text: str) -> date | None:
+    """The day-first reading of a slashed date that reads either way round (`03/04/2026`), or None when there's only
+    one reading."""
+    match = _SLASHED.fullmatch(_clean(text))
+    if not match:
+        return None
+    first, second = int(match[1]), int(match[2])
+    if first > 12 or second > 12 or first == second:
+        return None
+    return _valid(int(match[3]), second, first)
+
+
+def short_date(value: date) -> str:
+    """`4 Mar 2026`, as the converter shows dates."""
+    return f"{value.day} {_SHORT_MONTHS[value.month - 1]} {value.year}"
 
 
 def currency_of(text: str) -> str | None:

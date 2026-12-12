@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 from ..models import Invoice
-from ..numbers import currency_of, parse_date, parse_number
+from ..numbers import ambiguous_slashed, currency_of, decimal_mark_of, parse_date, parse_number, short_date
 from ..pdf_text import PdfText, normalise_text
 
 LINES_NOTE = "Reading the lines needs rules for this supplier's layout."
@@ -77,6 +77,7 @@ class HeadlineFields:
     total: Decimal | None
     currency: str | None
     unreadable_date: str | None
+    date_text: str | None = None
 
 
 @dataclass
@@ -99,25 +100,25 @@ def _prepared(text: str) -> str:
                            text)
 
 
-def _amounts(text: str) -> list[_Amount]:
+def _amounts(text: str, decimal_mark: str | None = None) -> list[_Amount]:
     """Amounts in the text: numbers with a currency beside them or exactly two decimals, so counts don't count."""
     found = []
     for match in _AMOUNT.finditer(text):
         marked = match["pre"] or match["post"]
         if not marked and not _TWO_DECIMALS.search(match["num"]):
             continue
-        value = parse_number((match["sign"] or "") + match["num"])
+        value = parse_number((match["sign"] or "") + match["num"], decimal_mark)
         if value is not None:
             currency = currency_of(marked) if marked else currency_of(text)
             found.append(_Amount(value, currency, match.start(), match.end()))
     return found
 
 
-def _first_run(text: str) -> list[_Amount]:
+def _first_run(text: str, decimal_mark: str | None = None) -> list[_Amount]:
     """The figures right after a label, up to the next word: `Total due $55.00 Paid $0.00` stops at "Paid", while a
     totals row such as `Total 4 65.00 260.00` keeps all of its figures."""
     run: list[_Amount] = []
-    for amount in _amounts(text):
+    for amount in _amounts(text, decimal_mark):
         if run and _has_words(text[run[-1].end:amount.start]):
             break
         run.append(amount)
@@ -133,8 +134,8 @@ def _number(lines: list[str]) -> str | None:
     return None
 
 
-def _date(lines: list[str]) -> tuple[date | None, str | None]:
-    """The invoice date, or the text of one that's labelled but can't be read."""
+def _date(lines: list[str]) -> tuple[date | None, str | None, str | None]:
+    """The invoice date, the text of one that's labelled but can't be read, and the date's text either way."""
     for label in _DATE_LABELS:
         for index, line in enumerate(lines):
             for match in label.finditer(line):
@@ -144,13 +145,13 @@ def _date(lines: list[str]) -> tuple[date | None, str | None]:
                     token = _DATE_TOKEN.match(lines[index + 1])
                 if token is not None:
                     parsed = parse_date(token[0])
-                    return (parsed, None) if parsed else (None, token[0])
+                    return (parsed, None, token[0]) if parsed else (None, token[0], token[0])
                 if any(ch.isdigit() for ch in rest):
-                    return None, rest
-    return None, None
+                    return None, rest, rest
+    return None, None, None
 
 
-def _total(lines: list[str]) -> tuple[Decimal | None, str | None]:
+def _total(lines: list[str], decimal_mark: str | None = None) -> tuple[Decimal | None, str | None]:
     """The highest-priority labelled total; among equal labels, the last one printed.
 
     A label with no figure after it takes the line below when that line has exactly one figure, and never when the
@@ -161,11 +162,11 @@ def _total(lines: list[str]) -> tuple[Decimal | None, str | None]:
         chosen: _Amount | None = None
         for index, line in enumerate(lines):
             for match in label.finditer(line):
-                after = _first_run(_prepared(line[match.end():]))
+                after = _first_run(_prepared(line[match.end():]), decimal_mark)
                 if after:
                     chosen = after[-1]
                 elif index + 1 < len(lines) and not _COLUMN_HEADINGS.search(line):
-                    below = _amounts(_prepared(lines[index + 1]))
+                    below = _amounts(_prepared(lines[index + 1]), decimal_mark)
                     if len(below) == 1:
                         chosen = below[0]
         if chosen is not None:
@@ -175,9 +176,9 @@ def _total(lines: list[str]) -> tuple[Decimal | None, str | None]:
 
 def headline_fields(lines: list[str]) -> HeadlineFields:
     clean = [normalise_text(line) for line in lines]
-    invoice_date, unreadable = _date(clean)
-    total, currency = _total(clean)
-    return HeadlineFields(_number(clean), invoice_date, total, currency, unreadable)
+    invoice_date, unreadable, date_text = _date(clean)
+    total, currency = _total(clean, decimal_mark_of(clean))
+    return HeadlineFields(_number(clean), invoice_date, total, currency, unreadable, date_text)
 
 
 def _joined(names: list[str], word: str) -> str:
@@ -207,4 +208,11 @@ def read(pdf: PdfText, file: str) -> Invoice:
         invoice.notes.append(f"{note} {LINES_NOTE}")
     if fields.unreadable_date:
         invoice.notes.append(f"The date “{fields.unreadable_date}” couldn't be read.")
+    # Slashed dates are read month first (spec §5). Beside dollars that's the usual order; anywhere else, say so.
+    other = ambiguous_slashed(fields.date_text) if fields.invoice_date and fields.date_text else None
+    if other and fields.currency != "USD":
+        invoice.notes.append(
+            f"The date “{fields.date_text}” was read month first, as {short_date(fields.invoice_date)}; "
+            f"it could also be {short_date(other)}."
+        )
     return invoice
