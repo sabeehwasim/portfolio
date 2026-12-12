@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "sw-opening-hours/status",
+  "version": "1.0.0",
+  "title": "Open now",
+  "category": "widgets",
+  "icon": "store",
+  "description": "Says whether you're open right now and when that changes, kept up to date in the visitor's browser.",
+  "keywords": ["open", "closed", "hours"],
+  "textdomain": "sw-opening-hours",
+  "supports": {
+    "html": false,
+    "spacing": { "margin": true },
+    "typography": { "fontSize": true }
+  },
+  "editorScript": "file:./editor.js",
+  "viewScript": "sw-opening-hours-view",
+  "style": "sw-opening-hours",
+  "render": "file:./render.php"
+}

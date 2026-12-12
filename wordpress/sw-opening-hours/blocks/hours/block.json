@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "sw-opening-hours/hours",
+  "version": "1.0.0",
+  "title": "Opening hours",
+  "category": "widgets",
+  "icon": "clock",
+  "description": "Your week's opening hours with today marked, then the special days in the next 30 days.",
+  "keywords": ["hours", "open", "times", "holiday"],
+  "textdomain": "sw-opening-hours",
+  "attributes": {
+    "showSpecialDays": { "type": "boolean", "default": true },
+    "highlightToday": { "type": "boolean", "default": true }
+  },
+  "supports": {
+    "html": false,
+    "spacing": { "margin": true },
+    "typography": { "fontSize": true }
+  },
+  "editorScript": "file:./editor.js",
+  "style": "sw-opening-hours",
+  "render": "file:./render.php"
+}

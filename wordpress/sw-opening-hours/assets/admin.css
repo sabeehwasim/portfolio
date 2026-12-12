@@ -1,0 +1,115 @@
+/* Settings → Opening hours */
+
+.sw-opening-hours-admin .sw-week {
+	width: auto;
+	margin-top: 0.75em;
+}
+
+.sw-opening-hours-admin .sw-week th,
+.sw-opening-hours-admin .sw-week td {
+	padding: 0.6em 1.25em 0.6em 0.9em;
+	vertical-align: middle;
+}
+
+.sw-opening-hours-admin .sw-week tbody th {
+	font-weight: 600;
+}
+
+.sw-opening-hours-admin .sw-range {
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.sw-opening-hours-admin .sw-range[hidden] {
+	display: none;
+}
+
+.sw-opening-hours-admin input[type="time"] {
+	width: auto;
+}
+
+.sw-opening-hours-admin .sw-special-days {
+	display: grid;
+	gap: 1em;
+	max-width: 46rem;
+	margin-top: 0.75em;
+}
+
+.sw-opening-hours-admin .sw-special-day {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.75em 1.25em;
+	margin: 0;
+	padding: 0.75em 1em 1em;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.sw-opening-hours-admin .sw-special-day legend {
+	padding: 0 0.35em;
+	font-weight: 600;
+}
+
+.sw-opening-hours-admin .sw-field {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 0.3em;
+}
+
+.sw-opening-hours-admin .sw-field--label input {
+	width: 18em;
+	max-width: 100%;
+}
+
+.sw-opening-hours-admin .sw-field--open {
+	justify-content: flex-end;
+	min-height: 2.5em;
+}
+
+.sw-opening-hours-admin .sw-special-day .sw-range {
+	margin: 0;
+	gap: 1.25em;
+}
+
+/* Phones (WordPress's own breakpoint): each day's times go under its name, the break's with its heading. */
+@media screen and (max-width: 782px) {
+	.sw-opening-hours-admin .sw-week,
+	.sw-opening-hours-admin .sw-week tbody {
+		display: block;
+		width: 100%;
+	}
+
+	.sw-opening-hours-admin .sw-week thead {
+		display: none;
+	}
+
+	.sw-opening-hours-admin .sw-week tr {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		padding-bottom: 0.75em;
+	}
+
+	.sw-opening-hours-admin .sw-week th,
+	.sw-opening-hours-admin .sw-week td {
+		display: block;
+		padding: 0.6em 0.9em 0;
+	}
+
+	.sw-opening-hours-admin .sw-week .sw-hours {
+		grid-column: 1 / -1;
+	}
+
+	.sw-opening-hours-admin .sw-week .sw-range {
+		flex-wrap: wrap;
+	}
+
+	.sw-opening-hours-admin .sw-week .sw-hours + .sw-hours .sw-range::before {
+		flex-basis: 100%;
+		color: #50575e;
+		content: attr(data-label);
+		content: attr(data-label) / "";
+	}
+}

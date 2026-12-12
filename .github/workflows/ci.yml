@@ -45,6 +45,8 @@ jobs:
       - run: uv sync --extra dev --locked
         working-directory: backend
       - run: npm run test:e2e
+      # The WordPress plugin's browser tests, against a local WordPress from Playground's command-line server.
+      - run: npm run test:e2e:wordpress
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

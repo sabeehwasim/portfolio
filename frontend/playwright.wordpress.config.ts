@@ -1,0 +1,54 @@
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+import { demoBlueprint } from "./features/wordpress/blueprint";
+
+/**
+ * The WordPress plugin's browser tests (`npm run test:e2e:wordpress`) and captures, against a local WordPress from
+ * WordPress Playground's command-line server, on PHP 7.4 (the plugin's minimum) and set up by the demo's blueprint.
+ *
+ * The server mounts a copy of the plugin folder, read-write, so WordPress never touches the source. The copy lives
+ * outside test-results/, which Playwright empties before it starts the server.
+ */
+const SITE = join(__dirname, "node_modules/.cache/wordpress-e2e");
+const PLUGIN = join(SITE, "sw-opening-hours").replaceAll("\\", "/");
+const BLUEPRINT = join(SITE, "blueprint.json").replaceAll("\\", "/");
+export const WORDPRESS_URL = "http://127.0.0.1:9400";
+
+// Workers load this file too; only the runner prepares the site, before it starts the server.
+if (!process.env.TEST_WORKER_INDEX) {
+  rmSync(SITE, { recursive: true, force: true });
+  mkdirSync(SITE, { recursive: true });
+  cpSync(join(__dirname, "../wordpress/sw-opening-hours"), PLUGIN, { recursive: true });
+  writeFileSync(BLUEPRINT, JSON.stringify(demoBlueprint({ kind: "mounted" }), null, 2));
+}
+
+export default defineConfig({
+  testDir: "./e2e-wordpress",
+  // One WordPress, whose settings the tests change: one test at a time.
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+  // Every page load runs WordPress in PHP compiled to WebAssembly: a few seconds each, several per test.
+  timeout: 120_000,
+  use: { ...devices["Desktop Chrome"], baseURL: WORDPRESS_URL, trace: "retain-on-failure" },
+  projects: [
+    { name: "e2e", testMatch: /\.spec\.ts$/ },
+    {
+      name: "capture",
+      testMatch: /\.capture\.ts$/,
+      timeout: 120_000,
+      use: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+    },
+  ],
+  webServer: {
+    command: `node node_modules/@wp-playground/cli/cli.js server --port 9400 --php 7.4 --login --mount-dir "${PLUGIN}" /wordpress/wp-content/plugins/sw-opening-hours --blueprint "${BLUEPRINT}"`,
+    // Not a URL check: --login answers a request without its cookie with a redirect that sets it, and Playwright's
+    // check follows redirects without keeping cookies, round and round. The server says when it's ready.
+    wait: { stdout: /Ready! WordPress is running/, stderr: /Ready! WordPress is running/ },
+    // The first run downloads WordPress.
+    timeout: 300_000,
+  },
+});

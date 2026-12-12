@@ -1,0 +1,94 @@
+/* Opening Hours: the open-now badge and the hours tables, in the theme's own type and colours. */
+
+.sw-open-now {
+	--sw-opening-hours-open: #1d7a3b;
+	--sw-opening-hours-closed: #b3341f;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6em;
+	margin: 0;
+	padding: 0.45em 1em 0.45em 0.85em;
+	border-radius: 999px;
+	background: rgba(127, 127, 127, 0.1);
+	background: color-mix(in srgb, currentColor 7%, transparent);
+	box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.3);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.sw-open-now__dot {
+	flex: none;
+	width: 0.62em;
+	height: 0.62em;
+	border-radius: 50%;
+	background: var(--sw-opening-hours-closed);
+}
+
+.sw-open-now.is-open .sw-open-now__dot {
+	background: var(--sw-opening-hours-open);
+	box-shadow: 0 0 0 0.22em rgba(29, 122, 59, 0.2);
+	box-shadow: 0 0 0 0.22em color-mix(in srgb, var(--sw-opening-hours-open) 22%, transparent);
+}
+
+.sw-opening-hours {
+	display: grid;
+	gap: 1.75em;
+	max-width: 34rem;
+}
+
+.sw-opening-hours table {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.sw-opening-hours caption {
+	caption-side: top;
+	padding: 0 0 0.5em;
+	text-align: start;
+	font-weight: 700;
+}
+
+.sw-opening-hours th,
+.sw-opening-hours td {
+	padding: 0.55em 0.75em;
+	border: 0;
+	border-bottom: 1px solid rgba(127, 127, 127, 0.3);
+	border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+	text-align: start;
+	vertical-align: baseline;
+	font-weight: inherit;
+}
+
+.sw-opening-hours td {
+	text-align: end;
+}
+
+.sw-opening-hours tr.is-today > * {
+	background: rgba(127, 127, 127, 0.1);
+	background: color-mix(in srgb, currentColor 6%, transparent);
+	font-weight: 700;
+}
+
+.sw-opening-hours__today {
+	margin-inline-start: 0.5em;
+	padding: 0.05em 0.55em;
+	border-radius: 999px;
+	box-shadow: inset 0 0 0 1px currentColor;
+	font-size: 0.78em;
+	font-weight: 600;
+	white-space: nowrap;
+	vertical-align: 0.08em;
+}
+
+.sw-opening-hours__label {
+	display: block;
+	font-weight: 600;
+}
+
+.sw-opening-hours__times {
+	display: block;
+}
