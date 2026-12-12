@@ -2,6 +2,7 @@ import base64
 import logging
 import tempfile
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -81,6 +82,26 @@ def test_unexpected_reader_errors_become_damaged(client, monkeypatch):
     assert response.status_code == 200
     assert [(i["status"], i["notes"]) for i in response.json()["invoices"]] == [
         ("read", []), ("not_read", ["This PDF is damaged and can't be opened."])]
+
+
+def test_an_invoice_the_answer_cannot_carry_is_damaged_and_the_rest_convert(client, monkeypatch):
+    real = invoices.read_invoice
+
+    def odd(pdf, file):
+        invoice = real(pdf, file)
+        if file == "northbeam-nb-24168.pdf":
+            invoice.total = Decimal("9" * 40 + ".00")
+        if file == "harbor-pine-hp-88207.pdf":
+            invoice.notes.append("A note with a broken character \ud800")
+        return invoice
+
+    monkeypatch.setattr(invoices, "read_invoice", odd)
+    response = client.post(URL, files=[upload(SAMPLES / name) for name in SAMPLE_NAMES[:3]])
+    assert response.status_code == 200
+    damaged = ["This PDF is damaged and can't be opened."]
+    assert [(i["status"], i["notes"]) for i in response.json()["invoices"]] == [
+        ("read", []), ("not_read", damaged), ("not_read", damaged)]
+    assert base64.b64decode(response.json()["excel"]["base64"])[:2] == b"PK"
 
 
 def test_refuses_no_files(client):

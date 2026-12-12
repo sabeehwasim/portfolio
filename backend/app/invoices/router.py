@@ -7,6 +7,7 @@ contents are logged: the log line carries counts only.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import os
 from collections import Counter
@@ -125,19 +126,33 @@ def _base_name(filename: str | None) -> str:
     return (filename or "").replace("\\", "/").rsplit("/", 1)[-1] or "untitled.pdf"
 
 
-def _convert_one(name: str, data: bytes) -> Invoice:
+def _answer_row(invoice: Invoice) -> dict[str, Any]:
+    """The invoice as the answer carries it. Raises if it can't: a figure too long to write, or a broken character."""
+    row = _invoice_json(invoice)
+    json.dumps(row, ensure_ascii=False).encode("utf-8")
+    return row
+
+
+def _convert_one(name: str, data: bytes) -> tuple[Invoice, dict[str, Any]]:
+    """One file's invoice and answer row. Reading it and writing its row both happen here, so one bad file mustn't
+    spoil the batch."""
     try:
-        return read_invoice(read_pdf(data), name)
+        invoice = read_invoice(read_pdf(data), name)
+        return invoice, _answer_row(invoice)
     except Unreadable as refusal:
-        return Invoice(file=name, status="not_read", notes=[refusal.message])
-    except Exception as error:  # one bad file mustn't spoil the batch
+        invoice = Invoice(file=name, status="not_read", notes=[refusal.message])
+    except Exception as error:
         logger.warning("Invoices: a file failed to read (%s)", type(error).__name__)
-        return Invoice(file=name, status="not_read", notes=[REFUSALS["damaged"]])
+        invoice = Invoice(file=name, status="not_read", notes=[REFUSALS["damaged"]])
+    return invoice, _invoice_json(invoice)
 
 
-def _convert(uploads: list[tuple[str, bytes]], today: date) -> tuple[list[Invoice], tuple[str, bytes]]:
-    invoices = [_convert_one(name, data) for name, data in uploads]
-    return invoices, build_workbook(invoices, today=today)
+def _convert(
+    uploads: list[tuple[str, bytes]], today: date,
+) -> tuple[list[Invoice], list[dict[str, Any]], tuple[str, bytes]]:
+    converted = [_convert_one(name, data) for name, data in uploads]
+    invoices = [invoice for invoice, _ in converted]
+    return invoices, [row for _, row in converted], build_workbook(invoices, today=today)
 
 
 @router.post("/convert")
@@ -152,7 +167,7 @@ async def convert(
         raise _refusal(429, "rate_limited", rate_limited_message(result.retry_after_seconds),
                        headers={"Retry-After": str(result.retry_after_seconds)})
 
-    invoices, (filename, workbook) = await run_in_threadpool(
+    invoices, rows, (filename, workbook) = await run_in_threadpool(
         _convert, uploads, now.astimezone(BUSINESS_TIMEZONE).date())
     counts = Counter(invoice.status for invoice in invoices)
     logger.info(
@@ -160,7 +175,7 @@ async def convert(
         len(invoices), counts["read"], counts["check"], counts["partly_read"], counts["not_read"],
     )
     body = {
-        "invoices": [_invoice_json(invoice) for invoice in invoices],
+        "invoices": rows,
         "summary": {"read": counts["read"], "check": counts["check"],
                     "partlyRead": counts["partly_read"], "notRead": counts["not_read"]},
         "excel": {"filename": filename, "base64": base64.b64encode(workbook).decode("ascii")},

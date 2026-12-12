@@ -22,6 +22,13 @@ def test_parse_number_refuses_what_isnt_a_number(text):
     assert parse_number(text) is None
 
 
+def test_parse_number_refuses_more_whole_digits_than_any_amount_has():
+    assert parse_number("9" * 15 + ".00") == D("9" * 15 + ".00")
+    assert parse_number("9" * 16 + ".00") is None
+    assert parse_number("1,000,000,000,000,000.00") is None
+    assert parse_number("$" + "9" * 40 + ".00") is None
+
+
 @pytest.mark.parametrize("text, value", [
     ("2026-12-01", date(2026, 12, 1)), ("1 Dec 2026", date(2026, 12, 1)), ("01 December 2026", date(2026, 12, 1)),
     ("Dec 1, 2026", date(2026, 12, 1)), ("December 1, 2026", date(2026, 12, 1)), ("Dec 1 2026", date(2026, 12, 1)),

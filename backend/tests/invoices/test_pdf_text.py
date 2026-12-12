@@ -51,6 +51,14 @@ def test_text_is_normalised():
     assert normalise_text("ﬁve items here") == "five items here"
 
 
+def test_text_drops_characters_no_file_can_hold():
+    assert normalise_text("A\ud800B") == "AB"
+
+
+def test_typographic_hyphens_and_minus_signs_become_plain_hyphens():
+    assert normalise_text("2026‐118 2026‑118 1‒3 1–3 −21.60") == "2026-118 2026-118 1-3 1-3 -21.60"
+
+
 def test_refusal_messages_are_the_spec_sentences():
     assert REFUSALS == {
         "not_pdf": "This file isn't a PDF.",

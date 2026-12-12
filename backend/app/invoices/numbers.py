@@ -10,6 +10,8 @@ _SPACES = re.compile(r"\s+")
 _DIGITS = re.compile(r"\d[\d.,]*")
 
 SYMBOLS = {"USD": "$", "EUR": "€", "GBP": "£"}
+# No invoice amount runs to a quadrillion; a longer run of digits is something else, and a spreadsheet can't hold it.
+MAX_WHOLE_DIGITS = 15
 _CODE_OF_MARK = {"$": "USD", "€": "EUR", "£": "GBP", "USD": "USD", "EUR": "EUR", "GBP": "GBP"}
 
 _MONTHS = {
@@ -77,6 +79,8 @@ def parse_number(text: str) -> Decimal | None:
                 digits = whole + "." + tail
     else:
         digits = value
+    if len(digits.split(".")[0].lstrip("0")) > MAX_WHOLE_DIGITS:
+        return None
     number = Decimal(digits)
     return -number if negative else number
 

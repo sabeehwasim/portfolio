@@ -28,6 +28,8 @@ REFUSALS: dict[str, str] = {
 # Words whose tops are within this many points of a line's first word share that line.
 LINE_TOLERANCE = 3.0
 _WHITESPACE = re.compile(r"\s+")
+# Hyphen, non-breaking hyphen, figure dash, en dash and minus sign: in invoice numbers and amounts they mean `-`.
+_HYPHENS = str.maketrans(dict.fromkeys("‐‑‒–−", "-"))
 
 # A 4 MB upload can hold streams that inflate to gigabytes. Each file may decode this much in total, across
 # every filter pdfminer applies (Flate, LZW, RunLength, ASCII85, hex and fax).
@@ -213,8 +215,13 @@ class PdfText:
 
 
 def normalise_text(text: str) -> str:
-    """Ligatures and odd spaces become plain letters and single spaces."""
-    return _WHITESPACE.sub(" ", unicodedata.normalize("NFKC", text)).strip()
+    """Ligatures, odd spaces and typographic hyphens or minus signs become plain letters, single spaces and `-`.
+
+    Characters no file can hold (a lone surrogate, which a broken font map can produce) are dropped, so the answer and
+    the workbook can always be written.
+    """
+    held = text.encode("utf-8", "ignore").decode("utf-8")
+    return _WHITESPACE.sub(" ", unicodedata.normalize("NFKC", held).translate(_HYPHENS)).strip()
 
 
 def _encrypted(error: BaseException) -> bool:
