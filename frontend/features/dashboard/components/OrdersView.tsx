@@ -1,6 +1,7 @@
 import { hasOrderFilters, type OrderParams, orderSearch, ordersHref, withoutFilters } from "../params";
 import { type OrderList, PAGE_SIZE } from "../queries/orders";
 import { EmptyState } from "./EmptyState";
+import { ExportLink } from "./ExportLink";
 import { OrderFilters } from "./OrderFilters";
 import { OrdersTable } from "./OrdersTable";
 import { Pagination } from "./Pagination";
@@ -32,9 +33,12 @@ export function OrdersView({
     <>
       <div className="mb-[18px] flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <h1 className="text-[34px] leading-none font-extrabold tracking-[-0.025em]">Orders</h1>
-        <a href={`/dashboard/demo/orders/export.csv${orderSearch(params, { page: 1 })}`} className={`ml-auto ${outlineButton}`}>
+        <ExportLink
+          href={`/dashboard/demo/orders/export.csv${orderSearch(params, { page: 1 })}`}
+          className={`ml-auto ${outlineButton}`}
+        >
           Export CSV
-        </a>
+        </ExportLink>
       </div>
       <OrderFilters params={params} />
       <SelectionProvider key={orderSearch(shown)} ids={list.rows.map((row) => row.id)}>

@@ -7,6 +7,7 @@ import {
 } from "../params";
 import type { InventoryList } from "../queries/inventory";
 import { EmptyState } from "./EmptyState";
+import { ExportLink } from "./ExportLink";
 import { InventoryFilters } from "./InventoryFilters";
 import { InventoryTable } from "./InventoryTable";
 import { outlineButton } from "./styles";
@@ -22,9 +23,12 @@ export function InventoryView({ params, list }: { params: InventoryParams; list:
     <>
       <div className="mb-[18px] flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <h1 className="text-[34px] leading-none font-extrabold tracking-[-0.025em]">Inventory</h1>
-        <a href={`/dashboard/demo/inventory/export.csv${inventorySearch(params)}`} className={`ml-auto ${outlineButton}`}>
+        <ExportLink
+          href={`/dashboard/demo/inventory/export.csv${inventorySearch(params)}`}
+          className={`ml-auto ${outlineButton}`}
+        >
           Export CSV
-        </a>
+        </ExportLink>
       </div>
       <InventoryFilters params={params} categories={list.categories} />
       <section aria-labelledby={HEADING_ID} className="mt-4 rounded-[14px] border border-dw-line bg-dw-surface">
