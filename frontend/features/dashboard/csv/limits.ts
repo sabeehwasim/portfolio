@@ -21,4 +21,5 @@ export const FILE_REASONS = {
   tooManyRows: "The file has more than 500 rows.",
   tooLarge: "The file is larger than 200 KB.",
   binary: "This doesn't look like a CSV file.",
+  headerQuote: "The header row opens a quote that never closes, so the file couldn't be read.",
 } as const;

@@ -183,9 +183,12 @@ export function parseImportCsv(text: string): ParsedImport {
     transformHeader: columnName,
     delimiter: headerDelimiter(body),
   });
+  const quoteNeverCloses = problems.some((problem) => problem.code === "MissingQuotes");
+  // A quote opened in the header takes the whole file into the column names, leaving no rows to report it on.
+  if (quoteNeverCloses && data.length === 0) return { ok: false, reason: FILE_REASONS.headerQuote };
   if (!meta.fields?.includes("sku")) return { ok: false, reason: FILE_REASONS.noSku };
   // The unclosed quote takes the rest of the file into one cell, which makes its row the last record.
-  const openQuote = problems.some((problem) => problem.code === "MissingQuotes") ? data.length - 1 : -1;
+  const openQuote = quoteNeverCloses ? data.length - 1 : -1;
   const records = data.flatMap((record, index) =>
     index === openQuote || isBlank(record) ? [] : [{ record, row: index + 2 }],
   );

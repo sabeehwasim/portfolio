@@ -94,6 +94,12 @@ describe("reading an import file", () => {
     });
   });
 
+  it("a quote that never closes in the header row is reported for the whole file", () => {
+    const reason = "The header row opens a quote that never closes, so the file couldn't be read.";
+    expect(parseImportCsv('sku,"stock\nPEN-1,5\n')).toEqual({ ok: false, reason });
+    expect(parseImportCsv('"sku,stock\nPEN-1,5\n')).toEqual({ ok: false, reason });
+  });
+
   it("an Excel ANSI CSV reads accented names right", () => {
     const text = "sku,name,variant,category\nNBK-CAFE,Café Crème,A5,Notebooks\n";
     const utf8 = new TextEncoder().encode(text);
