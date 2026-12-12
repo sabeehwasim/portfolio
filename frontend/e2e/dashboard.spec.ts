@@ -252,6 +252,47 @@ test("an export after the copy has gone shows the expired notice on the page", a
   expect(errors).toEqual([]);
 });
 
+test("returning to the import page starts fresh", async ({ page }) => {
+  test.skip(!!process.env.BASE_URL, "uses one of the ten starts an hour, and works the same on any server");
+  const tab = (name: string) => page.getByRole("navigation", { name: "Dashboard" }).getByRole("link", { name });
+  const importHeading = page.getByRole("heading", { level: 1, name: "Import CSV" });
+  const preview = page.getByRole("heading", { name: /^Preview of / });
+  const applied = page.getByText(/^Applied \d+ changes?\. Open inventory$/);
+  await page.goto("/dashboard/demo");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(today(page)).toBeVisible();
+
+  // A preview left open: back by the Import CSV link, then by the back button.
+  await page.getByRole("link", { name: "Import CSV" }).click();
+  await page.getByRole("button", { name: "Try a sample file" }).click();
+  await expect(preview).toBeVisible();
+  await tab("Orders").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  await page.getByRole("link", { name: "Import CSV" }).click();
+  await expect(importHeading).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try a sample file" })).toBeVisible();
+  await expect(preview).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Try a sample file" }).click();
+  await expect(preview).toBeVisible();
+  await tab("Orders").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  await page.goBack();
+  await expect(importHeading).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try a sample file" })).toBeVisible();
+  await expect(preview).toHaveCount(0);
+
+  // The line that confirms an applied file belongs to that visit only.
+  await page.getByRole("button", { name: "Try a sample file" }).click();
+  await page.getByRole("button", { name: /^Apply \d+ changes?$/ }).click();
+  await expect(applied).toBeVisible();
+  await tab("Orders").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+  await page.goBack();
+  await expect(importHeading).toBeVisible();
+  await expect(applied).toHaveCount(0);
+});
+
 test("the demo bar's links show a focus outline that stands out on the dark bar", async ({ page }) => {
   await page.goto("/dashboard/demo");
   for (const name of ["Back to portfolio", "View code"]) {
