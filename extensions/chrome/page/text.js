@@ -4,13 +4,19 @@
 
 (() => {
   /**
-   * A cell a spreadsheet would run as a formula gets a leading apostrophe, which makes it plain text. Numbers like -12
-   * are left alone.
+   * A cell a spreadsheet would run as a formula gets a leading apostrophe, which makes it plain text. What can't run
+   * keeps its text, since the apostrophe would show: a sign on its own ("-" for no value), a number such as -12, and
+   * a plus before a number, such as a goal difference of +12.
    * @param {string} cell
    * @returns {string}
    */
   function defuse(cell) {
-    return /^[=+\-@\t\r]/.test(cell) && !TableExport.values.parseNumber(cell) ? `'${cell}` : cell;
+    if (!/^[=+\-@\t\r]/.test(cell)) return cell;
+    const { parseNumber } = TableExport.values;
+    const harmless = /^[-+]$/.test(cell)
+      || parseNumber(cell) !== null
+      || (/^\+[\d.£$€]/.test(cell) && parseNumber(cell.slice(1)) !== null);
+    return harmless ? cell : `'${cell}`;
   }
 
   /**
@@ -28,12 +34,17 @@
 
   /**
    * Tab-separated rows, for the clipboard: a paste into a spreadsheet cell fills the grid. Tabs and line breaks inside
-   * a cell become spaces, so they can't break the grid.
+   * a cell become spaces, so they can't break the grid; a cell that starts with a double quote is quoted, as a
+   * spreadsheet reads a leading quote as the start of a quoted cell.
    * @param {string[][]} rows
    * @returns {string}
    */
   function toTsv(rows) {
-    return rows.map((row) => row.map((cell) => defuse(cell.replace(/[\t\r\n]+/g, " "))).join("\t")).join("\r\n");
+    const field = (/** @type {string} */ cell) => {
+      const safe = defuse(cell.replace(/[\t\r\n]+/g, " "));
+      return safe.startsWith('"') ? `"${safe.replaceAll('"', '""')}"` : safe;
+    };
+    return rows.map((row) => row.map(field).join("\t")).join("\r\n");
   }
 
   globalThis.TableExport ??= /** @type {TableExportApi} */ ({});
