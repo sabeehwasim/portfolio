@@ -7,6 +7,7 @@ under the /api/py prefix. Later projects add their own routers to `api`.
 from fastapi import APIRouter, FastAPI
 
 from app.invoices.router import router as invoices_router
+from app.scraper.router import router as scraper_router
 
 app = FastAPI(title="Portfolio backend", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -19,4 +20,5 @@ def health() -> dict[str, str]:
 
 
 api.include_router(invoices_router)
+api.include_router(scraper_router)
 app.include_router(api)
