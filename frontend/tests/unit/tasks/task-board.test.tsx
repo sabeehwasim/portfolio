@@ -76,6 +76,38 @@ describe("the team board", () => {
     expect(screen.queryByText(`Deleted ‘${SIZE_CHART}’.`)).not.toBeInTheDocument();
   });
 
+  it("Undo lasts through other changes and brings back only what was deleted", async () => {
+    const user = await renderBoard();
+    await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
+    await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
+    const ideas = columnRegion("Ideas");
+    await user.click(within(ideas).getByRole("button", { name: "Add a card" }));
+    await user.type(within(ideas).getByRole("textbox", { name: "Card title" }), "Order gift tags{Enter}");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(titlesIn("To do").at(-1)).toBe(SIZE_CHART);
+    expect(titlesIn("Ideas").at(-1)).toBe("Order gift tags");
+    expect(countCards(stored())).toBe(13);
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("an Undo with no room left on the board says so", async () => {
+    let board = seedBoard(localDate(), counter());
+    const more = counter("more");
+    while (countCards(board) < BOARD_LIMITS.cards) board = addCard(board, board.columns[0].id, "Idea", more);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(board));
+    const user = await renderBoard();
+    await user.click(within(columnRegion("To do")).getByRole("button", { name: SIZE_CHART }));
+    await user.click(within(screen.getByRole("dialog", { name: "Edit card" })).getByRole("button", { name: "Delete card" }));
+    const todo = columnRegion("To do");
+    await user.click(within(todo).getByRole("button", { name: "Add a card" }));
+    await user.type(within(todo).getByRole("textbox", { name: "Card title" }), "Order gift tags{Enter}");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText(`The board is full, so ‘${SIZE_CHART}’ can't come back.`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(countCards(stored())).toBe(BOARD_LIMITS.cards);
+    expect(titlesIn("To do")).not.toContain(SIZE_CHART);
+  });
+
   it("follows another tab", async () => {
     await renderBoard();
     const board = stored();

@@ -289,6 +289,37 @@ export function deleteColumn(board: Board, columnId: string): Board {
   return { ...board, columns: board.columns.filter((c) => c !== column), cards };
 }
 
+const clampIndex = (index: number, length: number) => Math.min(Math.max(Math.trunc(index) || 0, 0), length);
+
+/**
+ * Puts a deleted card back in its column at the place it had, or at the column's foot if the column is shorter now.
+ * The same board comes back when the column is gone, the card is already there or the board has no room for it.
+ */
+export function restoreCard(board: Board, card: Card, columnId: string, index: number): Board {
+  const column = board.columns.find((c) => c.id === columnId);
+  if (!column || Object.hasOwn(board.cards, card.id) || countCards(board) >= BOARD_LIMITS.cards) return board;
+  const cardIds = [...column.cardIds];
+  cardIds.splice(clampIndex(index, cardIds.length), 0, card.id);
+  return {
+    ...board,
+    cards: { ...board.cards, [card.id]: card },
+    columns: board.columns.map((c) => (c === column ? { ...c, cardIds } : c)),
+  };
+}
+
+/**
+ * Puts a deleted column back at the place it had, with its cards in their order, or last if there are fewer columns
+ * now. The same board comes back when the column or one of its cards is already there, or there's no room for it all.
+ */
+export function restoreColumn(board: Board, column: Column, cards: Card[], index: number): Board {
+  if (board.columns.length >= BOARD_LIMITS.columns || board.columns.some((c) => c.id === column.id)) return board;
+  if (cards.some((card) => Object.hasOwn(board.cards, card.id))) return board;
+  if (countCards(board) + cards.length > BOARD_LIMITS.cards) return board;
+  const columns = [...board.columns];
+  columns.splice(clampIndex(index, columns.length), 0, { ...column, cardIds: cards.map((card) => card.id) });
+  return { ...board, columns, cards: { ...board.cards, ...Object.fromEntries(cards.map((card) => [card.id, card])) } };
+}
+
 /** How soon a card is due: "soon" is within the next seven days. */
 export function dueStatus(due: string | null, today: string): DueStatus | null {
   if (due === null) return null;

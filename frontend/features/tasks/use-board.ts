@@ -2,15 +2,20 @@
 
 import { useState, useSyncExternalStore } from "react";
 import * as rules from "./board";
-import { type Board, type Card, type Filters, NO_FILTERS } from "./board";
+import { type Board, type Card, type Column, type Filters, NO_FILTERS } from "./board";
 import { localToday } from "./dates";
 import { type LoadNotice, STORAGE_KEY, loadBoard, parseBoard, saveBoard } from "./storage";
 
+/** What a deletion took away, and where from, so Undo can put just that back whatever else has changed since. */
+export type Deleted =
+  | { kind: "card"; card: Card; columnId: string; index: number }
+  | { kind: "column"; column: Column; cards: Card[]; index: number };
+
 /**
- * The last deletion, kept so it can be taken back: the message to show, the board from before it, and what it
- * brings back, so the page can put focus on it.
+ * The offer after the last deletion: the message to show and what was deleted. `deleted` is null once Undo found no
+ * room for it on the board, and the message says so.
  */
-export type Undo = { id: number; message: string; board: Board; restores: { kind: "card" | "column"; id: string } };
+export type Undo = { id: number; message: string; deleted: Deleted | null };
 
 type State = { board: Board; today: string; notice: LoadNotice | null; undo: Undo | null };
 
@@ -28,7 +33,8 @@ function browserStorage(): Storage | null {
 
 /**
  * The board in this tab. It's read from localStorage the first time the page asks for it, saved after every change,
- * and replaced when another tab saves. Only a deletion can be undone, and only until the next change.
+ * and replaced when another tab saves. The last deletion can be undone: the offer stays through other changes, and
+ * Undo puts back only what was deleted.
  */
 function createBoardStore() {
   let state: State | null = null;
@@ -51,13 +57,17 @@ function createBoardStore() {
     for (const listener of listeners) listener();
   }
 
-  /** Saves a changed board and tells the page. An unchanged board changes nothing, so an Undo on offer stays. */
-  function commit(board: Board, undo: Omit<Undo, "id"> | null = null): boolean {
+  /**
+   * Saves a changed board and tells the page. A deletion brings a new Undo offer and an undo takes it away; any other
+   * change keeps the one on offer. An unchanged board changes nothing.
+   */
+  function commit(board: Board, undo?: Omit<Undo, "id"> | null): boolean {
     const current = read();
     if (board === current.board) return false;
     const saved = saveBoard(storage, board);
     const notice = saved ? (current.notice === "unsaved" ? null : current.notice) : "unsaved";
-    set({ ...current, board, notice, undo: undo && { id: ++undoCount, ...undo } });
+    const offer = undo === undefined ? current.undo : undo && { id: ++undoCount, ...undo };
+    set({ ...current, board, notice, undo: offer });
     return true;
   }
 
@@ -93,22 +103,37 @@ function createBoardStore() {
     remove(cardId: string) {
       const { board } = read();
       const card = board.cards[cardId];
-      if (!card) return false;
-      const message = `Deleted ‘${card.title}’.`;
-      return commit(rules.deleteCard(board, cardId), { message, board, restores: { kind: "card", id: cardId } });
+      const column = rules.columnOfCard(board, cardId);
+      if (!card || !column) return false;
+      const deleted: Deleted = { kind: "card", card, columnId: column.id, index: column.cardIds.indexOf(cardId) };
+      return commit(rules.deleteCard(board, cardId), { message: `Deleted ‘${card.title}’.`, deleted });
     },
     addColumn: (title: string) => commit(rules.addColumn(read().board, title, newId)),
     renameColumn: (columnId: string, title: string) => commit(rules.renameColumn(read().board, columnId, title)),
     removeColumn(columnId: string) {
       const { board } = read();
-      const column = board.columns.find((c) => c.id === columnId);
-      if (!column) return false;
-      const message = `Deleted ‘${column.title}’.`;
-      return commit(rules.deleteColumn(board, columnId), { message, board, restores: { kind: "column", id: columnId } });
+      const index = board.columns.findIndex((c) => c.id === columnId);
+      if (index < 0) return false;
+      const column = board.columns[index];
+      const deleted: Deleted = { kind: "column", column, cards: column.cardIds.map((id) => board.cards[id]), index };
+      return commit(rules.deleteColumn(board, columnId), { message: `Deleted ‘${column.title}’.`, deleted });
     },
+    /** Puts the last deletion back. When the board has no room for it, the offer says so instead. */
     undoLast() {
-      const { undo } = read();
-      return undo ? commit(undo.board) : false;
+      const current = read();
+      const deleted = current.undo?.deleted;
+      if (!deleted) return false;
+      const restored =
+        deleted.kind === "card"
+          ? rules.restoreCard(current.board, deleted.card, deleted.columnId, deleted.index)
+          : rules.restoreColumn(current.board, deleted.column, deleted.cards, deleted.index);
+      if (restored === current.board) {
+        const name = deleted.kind === "card" ? deleted.card.title : deleted.column.title;
+        const message = `The board is full, so ‘${name}’ can't come back.`;
+        set({ ...current, undo: { id: ++undoCount, message, deleted: null } });
+        return false;
+      }
+      return commit(restored, null);
     },
     dismissUndo() {
       const current = read();

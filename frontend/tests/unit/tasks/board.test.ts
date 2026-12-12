@@ -18,6 +18,8 @@ import {
   moveCard,
   moveColumn,
   renameColumn,
+  restoreCard,
+  restoreColumn,
   seedBoard,
   updateCard,
   visibleCardIds,
@@ -211,6 +213,52 @@ describe("the board", () => {
     expect(updateCard(board, sizeChart, { person: "__proto__" as PersonId })).toBe(board);
     expect(updateCard(board, sizeChart, { due: "9999-12-31" }).cards[sizeChart].due).toBe("9999-12-31");
     expect(updateCard(board, sizeChart, { due: "0202-12-12" }).cards[sizeChart].due).toBe("0202-12-12");
+  });
+
+  it("puts a deleted card back at its place in its column, whatever changed since", () => {
+    const board = seed();
+    const todo = column(board, "To do").id;
+    const fernhill = cardId(board, FERNHILL);
+    const card = board.cards[fernhill];
+    const later = updateCard(deleteCard(board, fernhill), cardId(board, REORDER), { title: "Reorder mailers" });
+    const back = restoreCard(later, card, todo, 2);
+    expect(titles(back, "To do")).toEqual(["Reorder mailers", PHOTOGRAPH, FERNHILL, SIZE_CHART]);
+    expect(back.cards[fernhill]).toEqual(card);
+    // A column that's shorter now takes it at its foot.
+    const shorter = deleteCard(deleteCard(later, cardId(later, PHOTOGRAPH)), cardId(later, SIZE_CHART));
+    expect(titles(restoreCard(shorter, card, todo, 2), "To do")).toEqual(["Reorder mailers", FERNHILL]);
+    // Its column gone, the card already back, or no room for it: nothing changes.
+    expect(restoreCard(later, card, "missing", 2)).toBe(later);
+    expect(restoreCard(back, card, todo, 2)).toBe(back);
+    const more = counter("more");
+    let full = later;
+    while (countCards(full) < BOARD_LIMITS.cards) full = addCard(full, todo, "Filler", more);
+    expect(restoreCard(full, card, todo, 2)).toBe(full);
+  });
+
+  it("puts a deleted column back at its place with its cards, whatever changed since", () => {
+    const board = seed();
+    const doing = column(board, "Doing");
+    const cards = doing.cardIds.map((id) => board.cards[id]);
+    const later = renameColumn(deleteColumn(board, doing.id), column(board, "Ideas").id, "Someday");
+    const back = restoreColumn(later, doing, cards, 2);
+    expect(back.columns.map((c) => c.title)).toEqual(["Someday", "To do", "Doing", "Done"]);
+    expect(titles(back, "Doing")).toEqual(titles(board, "Doing"));
+    expect(countCards(back)).toBe(12);
+    // Fewer columns now: it goes last.
+    const fewer = deleteColumn(deleteColumn(later, column(later, "To do").id), column(later, "Done").id);
+    expect(restoreColumn(fewer, doing, cards, 2).columns.map((c) => c.title)).toEqual(["Someday", "Doing"]);
+    // Already back, no room for another column, or no room for all its cards: nothing changes.
+    expect(restoreColumn(back, doing, cards, 2)).toBe(back);
+    const more = counter("more");
+    let crowded = later;
+    while (crowded.columns.length < BOARD_LIMITS.columns) crowded = addColumn(crowded, "More", more);
+    expect(restoreColumn(crowded, doing, cards, 2)).toBe(crowded);
+    let nearlyFull = later;
+    while (countCards(nearlyFull) < BOARD_LIMITS.cards - cards.length + 1) {
+      nearlyFull = addCard(nearlyFull, column(later, "Done").id, "Filler", more);
+    }
+    expect(restoreColumn(nearlyFull, doing, cards, 2)).toBe(nearlyFull);
   });
 
   it("deletes a card, and a column with its cards", () => {

@@ -27,13 +27,15 @@ function Toast({ undo, onUndo, onDismiss }: { undo: Undo; onUndo: () => void; on
       className="pointer-events-auto flex max-w-full items-center gap-4 rounded-xl bg-dw-ink py-2.5 pr-2.5 pl-4 text-[14px] text-white shadow-[0_12px_32px_rgb(17_20_24/0.28)]"
     >
       <p className="min-w-0 [overflow-wrap:anywhere]">{undo.message}</p>
-      <button
-        type="button"
-        onClick={onUndo}
-        className="shrink-0 rounded-lg px-3 py-1.5 font-bold text-dw-mark hover:bg-white/10 focus-visible:outline-dw-mark"
-      >
-        Undo
-      </button>
+      {undo.deleted && (
+        <button
+          type="button"
+          onClick={onUndo}
+          className="shrink-0 rounded-lg px-3 py-1.5 font-bold text-dw-mark hover:bg-white/10 focus-visible:outline-dw-mark"
+        >
+          Undo
+        </button>
+      )}
     </div>
   );
 }

@@ -95,9 +95,9 @@ export function TaskBoard() {
   }
 
   function undo() {
-    const last = b.undo;
-    if (!last || !b.undoLast()) return;
-    focusSoon(last.restores.kind === "card" ? cardButton(last.restores.id) : columnMenuButton(last.restores.id));
+    const deleted = b.undo?.deleted;
+    if (!deleted || !b.undoLast()) return;
+    focusSoon(deleted.kind === "card" ? cardButton(deleted.card.id) : columnMenuButton(deleted.column.id));
   }
 
   return (

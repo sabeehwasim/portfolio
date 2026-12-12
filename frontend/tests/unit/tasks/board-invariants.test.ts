@@ -10,6 +10,8 @@ import {
   moveCard,
   moveColumn,
   renameColumn,
+  restoreCard,
+  restoreColumn,
   seedBoard,
   updateCard,
 } from "@/features/tasks/board";
@@ -49,13 +51,36 @@ describe("the board rules", () => {
       const all = { title: maybe(TITLES), notes: maybe(NOTES), label: maybe(LABEL_IDS), person: maybe(PERSON_IDS), due: maybe(DUES) };
       return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
     };
+    // What this run deleted, with where it was, for the restore steps to put back later, among other changes.
+    const trash: ((board: Board) => Board)[] = [];
+    function throwAwayCard(board: Board, id: string) {
+      const from = board.columns.find((column) => column.cardIds.includes(id));
+      if (from) {
+        const card = board.cards[id];
+        const index = from.cardIds.indexOf(id);
+        trash.push((b) => restoreCard(b, card, pick([from.id, ...columnIds(b)]), pick([index, ...INDEXES])));
+      }
+      return deleteCard(board, id);
+    }
+    function throwAwayColumn(board: Board, id: string) {
+      const index = board.columns.findIndex((column) => column.id === id);
+      if (index >= 0) {
+        const column = board.columns[index];
+        const cards = column.cardIds.map((cardId) => board.cards[cardId]);
+        trash.push((b) => restoreColumn(b, column, cards, pick([index, ...INDEXES])));
+      }
+      return deleteColumn(board, id);
+    }
+
     const steps: [string, (board: Board) => Board][] = [
       ["addCard", (b) => addCard(b, pick(columnIds(b)), pick(TITLES), newId)],
       ["addCard", (b) => addCard(b, pick(columnIds(b)), pick(TITLES), newId)],
       ["addColumn", (b) => addColumn(b, pick(TITLES), newId)],
       ["renameColumn", (b) => renameColumn(b, pick(columnIds(b)), pick(TITLES))],
-      ["deleteColumn", (b) => deleteColumn(b, pick(columnIds(b)))],
-      ["deleteCard", (b) => deleteCard(b, pick(cardIds(b)))],
+      ["deleteColumn", (b) => throwAwayColumn(b, pick(columnIds(b)))],
+      ["deleteCard", (b) => throwAwayCard(b, pick(cardIds(b)))],
+      ["restore", (b) => (trash.length > 0 ? pick(trash)(b) : b)],
+      ["restore", (b) => (trash.length > 0 ? pick(trash)(b) : b)],
       ["moveCard", (b) => moveCard(b, pick(cardIds(b)), pick(columnIds(b)), pick([null, ...cardIds(b)]))],
       ["moveColumn", (b) => moveColumn(b, pick(columnIds(b)), pick(INDEXES))],
       ["updateCard", (b) => updateCard(b, pick(cardIds(b)), changes(), random() < 0.3 ? pick(columnIds(b)) : undefined)],
