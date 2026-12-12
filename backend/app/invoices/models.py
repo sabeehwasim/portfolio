@@ -36,6 +36,8 @@ class Invoice:
     supplier: str | None = None
     number: str | None = None
     invoice_date: date | None = None
+    # The invoice date as printed, so the check can tell a date that's missing from one that couldn't be read.
+    invoice_date_text: str | None = None
     due_date: date | None = None
     currency: str | None = None
     subtotal: Decimal | None = None

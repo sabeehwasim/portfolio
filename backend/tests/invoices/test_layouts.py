@@ -100,3 +100,8 @@ def test_a_known_layout_reads_a_lone_three_decimal_quantity_its_own_way():
     us = product_line(1, {"amount": "$5.50", "quantity": "1.375", "unit_price": "$4.00"}, ".")
     de = product_line(1, {"amount": "5,50 €", "quantity": "1.000", "unit_price": "0,0055 €"}, ",")
     assert (us.quantity, de.quantity) == (D("1.375"), D("1000"))
+
+
+def test_a_known_layout_keeps_the_invoice_date_as_printed():
+    assert convert_sample("northbeam-nb-24117.pdf").invoice_date_text == "December 1, 2026"
+    assert convert_sample("vogel-re-2026-0412.pdf").invoice_date_text == "01.12.2026"

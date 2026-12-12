@@ -35,7 +35,8 @@ def check_invoice(invoice: Invoice) -> Invoice:
     # A known layout always prints these; one that can't be found means the page isn't what it seems.
     if invoice.number is None:
         invoice.notes.append("Couldn't find the invoice number.")
-    if invoice.invoice_date is None and not any(note.startswith("The date “") for note in invoice.notes):
+    # A date that's printed but can't be read already has its own note.
+    if invoice.invoice_date is None and not (invoice.invoice_date_text or "").strip():
         invoice.notes.append("Couldn't find the invoice date.")
     if invoice.subtotal is None:
         invoice.notes.append("Couldn't find the subtotal.")

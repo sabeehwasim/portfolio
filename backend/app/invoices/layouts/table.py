@@ -179,7 +179,8 @@ def read_layout(layout: Layout, pdf: PdfText, file: str, to_line: RowReader) -> 
     fields = labelled_values(first.lines[:index] if index is not None else first.lines, layout.header)
     invoice = Invoice(file=file, supplier=layout.name, currency=layout.currency)
     invoice.number = fields["number"].split(" ")[0] if "number" in fields else None
-    invoice.invoice_date = read_date_field(fields.get("invoice_date"), invoice.notes)
+    invoice.invoice_date_text = fields.get("invoice_date")
+    invoice.invoice_date = read_date_field(invoice.invoice_date_text, invoice.notes)
     invoice.due_date = read_date_field(fields.get("due_date"), invoice.notes)
 
     for row in read_table(pdf, layout.columns, layout.stop):

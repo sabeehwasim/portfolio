@@ -81,6 +81,13 @@ def test_a_known_invoice_missing_its_number_date_or_subtotal_is_checked(missing,
 
 def test_an_unreadable_date_is_not_also_called_missing():
     unreadable = invoice([Line(1, "A", D("10.00"))], D("10.00"), D("10.00"))
-    unreadable.invoice_date = None
+    unreadable.invoice_date, unreadable.invoice_date_text = None, "31/31/2026"
     unreadable.notes.append("The date “31/31/2026” couldn't be read.")
     assert check_invoice(unreadable).notes == ["The date “31/31/2026” couldn't be read."]
+
+
+def test_an_unreadable_due_date_does_not_hide_a_missing_invoice_date():
+    undated = invoice([Line(1, "A", D("10.00"))], D("10.00"), D("10.00"))
+    undated.invoice_date, undated.invoice_date_text = None, None
+    undated.notes.append("The date “31/31/2026” couldn't be read.")  # the due date's note
+    assert check_invoice(undated).notes == ["The date “31/31/2026” couldn't be read.", "Couldn't find the invoice date."]
