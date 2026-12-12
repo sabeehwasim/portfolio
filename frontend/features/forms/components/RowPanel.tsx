@@ -11,7 +11,8 @@ const ROW_NUMBER = `${GRID} bg-dw-page px-2 py-1.5 text-center text-[12px] font-
 const CELL = `${GRID} px-2.5 py-1.5 whitespace-nowrap`;
 
 function hiddenRows(count: number): string {
-  return count === 1 ? "1 row from someone else is hidden" : `${count} rows from other people are hidden`;
+  // Earlier rows, not other people's: a visitor's own earlier requests are among them.
+  return count === 1 ? "1 earlier row is hidden" : `${count} earlier rows are hidden`;
 }
 
 /** Whether the chat got the message, and when (UTC, like the sheet's own timestamps). */

@@ -3,6 +3,8 @@
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { getDb } from "@/db/client";
+import { deploymentEnv } from "@/lib/env";
+import { findProject } from "@/lib/projects";
 import { checkRateLimit, clientIp, hashClientKey, networkKey } from "@/lib/rate-limit";
 import { sendAlert } from "./alert";
 import { type FormsMode, formsMode } from "./config";
@@ -126,6 +128,8 @@ function seemsSaved(request: ReturnRequest, mode: "live" | "test"): ReturnState 
  */
 export async function sendReturn(_previous: ReturnState, form: FormData): Promise<ReturnState> {
   const values = sentValues(form);
+  // The form is reachable only where its page is: not in production while the project is hidden.
+  if (!findProject("forms", deploymentEnv())) return { status: "closed", message: CLOSED, values };
   const checked = checkReturn(Object.fromEntries(FIELDS.map((name) => [name, form.get(name) ?? undefined])));
   if (!checked.ok) return { status: "invalid", errors: checked.errors, values };
   const request = checked.data;

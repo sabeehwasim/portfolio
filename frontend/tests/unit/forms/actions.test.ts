@@ -6,6 +6,7 @@ import { type ReturnState, sendReturn } from "@/features/forms/actions";
 import { SheetsError } from "@/features/forms/google";
 import { FORMS_DAILY_LIMIT, FORMS_NETWORK_LIMIT } from "@/features/forms/limits";
 import { resetStandIns, standInChat, standInSheet } from "@/features/forms/standins";
+import { PROJECTS } from "@/lib/projects";
 import { createTestDb } from "../../helpers/test-db";
 
 // The visitor's network, the database, and in live mode Google's sheet and the team chat.
@@ -265,6 +266,17 @@ describe("sending a return request", () => {
     }
     expect(await db.select().from(rateLimits)).toEqual([]);
     expect(standInSheet.rows()).toEqual([]);
+  });
+
+  it("closed in production while the project is hidden, even with everything set", async () => {
+    expect(PROJECTS.find((project) => project.slug === "forms")?.status).toBe("hidden");
+    goLive();
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(await sendReturn(IDLE, form(SENT))).toEqual({ status: "closed", message: CLOSED, values: SENT });
+    expect(sheet.ensureHeader).not.toHaveBeenCalled();
+    expect(sheet.appendRow).not.toHaveBeenCalled();
+    expect(chat.sendAlert).not.toHaveBeenCalled();
+    expect(await db.select().from(rateLimits)).toEqual([]);
   });
 
   it.each([

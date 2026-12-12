@@ -130,7 +130,7 @@ describe("the returns form", () => {
       "Condition",
       "Wants",
     ]);
-    expect(within(sheet).getByText("12 rows from other people are hidden")).toBeInTheDocument();
+    expect(within(sheet).getByText("12 earlier rows are hidden")).toBeInTheDocument();
     expect(within(yours).getByRole("rowheader")).toHaveTextContent("14");
     expect(within(yours).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(CELLS);
 
@@ -167,7 +167,7 @@ describe("the returns form", () => {
     render(<ReturnsForm />);
     await fillIn(user);
     await submit(user);
-    expect(await screen.findByText("1 row from someone else is hidden")).toBeInTheDocument();
+    expect(await screen.findByText("1 earlier row is hidden")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Send another request" }));
     await waitFor(() => expect(screen.getByLabelText("Order number")).toHaveFocus());
     expect(screen.getByLabelText("Order number")).toHaveValue("");
