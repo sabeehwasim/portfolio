@@ -13,14 +13,29 @@ final class Render
     public static $used = false;
 
     /**
-     * The week, Monday first, then the special days in the next 30 days.
+     * The week, Monday first, then the special days in the next 30 days. The view script asks the hours endpoint for
+     * them again, so a cached page moves on to today; data-version says which hours the page has.
      *
      * @param array $atts showSpecialDays and highlightToday, both on unless false
      */
     public static function hours(Schedule $schedule, \DateTimeImmutable $now, array $atts): string
     {
         self::$used = true;
+        $special = !isset($atts['showSpecialDays']) || $atts['showSpecialDays'];
         $highlight = !isset($atts['highlightToday']) || $atts['highlightToday'];
+        $tables = self::hoursTables($schedule, $now, $special, $highlight);
+        return sprintf(
+            '<div class="sw-opening-hours" data-special-days="%d" data-highlight-today="%d" data-version="%s">%s</div>',
+            $special ? 1 : 0,
+            $highlight ? 1 : 0,
+            esc_attr(self::version($tables)),
+            $tables
+        );
+    }
+
+    /** What hours() shows inside its wrapper, and what the hours endpoint sends: the week, then the special days. */
+    public static function hoursTables(Schedule $schedule, \DateTimeImmutable $now, bool $special, bool $highlight): string
+    {
         $rows = '';
         foreach ($schedule->week($now) as $i => $day) {
             $today = $highlight && $day['today'];
@@ -41,7 +56,7 @@ final class Render
             $rows
         );
 
-        $upcoming = !isset($atts['showSpecialDays']) || $atts['showSpecialDays'] ? $schedule->upcoming($now) : [];
+        $upcoming = $special ? $schedule->upcoming($now) : [];
         if ($upcoming !== []) {
             $rows = '';
             foreach ($upcoming as $day) {
@@ -60,18 +75,23 @@ final class Render
                 $rows
             );
         }
-        return '<div class="sw-opening-hours">' . $html . '</div>';
+        return $html;
     }
 
-    /** The open-now badge; the status block's script refreshes it from the status endpoint. */
+    /** Which hours a page shows, so the view script replaces them only when they've changed. */
+    public static function version(string $tables): string
+    {
+        return md5($tables);
+    }
+
+    /** The open-now badge; the view script refreshes it from the status endpoint. */
     public static function status(Schedule $schedule, \DateTimeImmutable $now): string
     {
         self::$used = true;
         $status = $schedule->status($now);
         return sprintf(
-            '<p class="sw-open-now %s" data-endpoint="%s"><span class="sw-open-now__dot" aria-hidden="true"></span><span class="sw-open-now__text">%s</span></p>',
+            '<p class="sw-open-now %s"><span class="sw-open-now__dot" aria-hidden="true"></span><span class="sw-open-now__text">%s</span></p>',
             $status['open'] ? 'is-open' : 'is-closed',
-            esc_url(rest_url('opening-hours/v1/status')),
             esc_html(self::message($status, $now))
         );
     }
@@ -84,6 +104,7 @@ final class Render
     {
         $atts = shortcode_atts(['special_days' => 'yes'], $atts, 'opening_hours');
         wp_enqueue_style(Plugin::STYLE);
+        wp_enqueue_script(Plugin::VIEW_SCRIPT);
         $hours = self::hours(Plugin::schedule(), Plugin::now(), ['showSpecialDays' => strtolower((string) $atts['special_days']) !== 'no']);
         return '<div class="sw-opening-hours-shortcode">' . $hours . '</div>';
     }

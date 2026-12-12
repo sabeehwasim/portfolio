@@ -39,11 +39,14 @@ final class Plugin
         wp_register_style(self::STYLE, plugins_url('assets/style.css', self::$file), [], self::VERSION);
         wp_register_script(
             self::VIEW_SCRIPT,
-            plugins_url('blocks/status/view.js', self::$file),
+            plugins_url('assets/view.js', self::$file),
             [],
             self::VERSION,
             ['in_footer' => true, 'strategy' => 'defer']
         );
+        // The endpoints come from here, never from the page: a post can't point the script somewhere else.
+        $endpoints = ['status' => rest_url('opening-hours/v1/status'), 'hours' => rest_url('opening-hours/v1/hours')];
+        wp_add_inline_script(self::VIEW_SCRIPT, 'var swOpeningHours = ' . wp_json_encode($endpoints) . ';', 'before');
         register_block_type(dirname(self::$file) . '/blocks/hours');
         register_block_type(dirname(self::$file) . '/blocks/status');
         add_shortcode('opening_hours', [Render::class, 'hoursShortcode']);

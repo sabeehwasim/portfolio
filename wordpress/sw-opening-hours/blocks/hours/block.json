@@ -19,6 +19,7 @@
     "typography": { "fontSize": true }
   },
   "editorScript": "file:./editor.js",
+  "viewScript": "sw-opening-hours-view",
   "style": "sw-opening-hours",
   "render": "file:./render.php"
 }

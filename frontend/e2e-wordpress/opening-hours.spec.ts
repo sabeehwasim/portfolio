@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addDays, bakery, london, saveSettings, SETTINGS, STATUS } from "./site";
+import { addDays, bakery, HOURS, london, saveSettings, SETTINGS, STATUS } from "./site";
 
 /**
  * The Opening Hours plugin in a real WordPress (see playwright.wordpress.config.ts), set up as the demo's bakery:
@@ -8,6 +8,7 @@ import { addDays, bakery, london, saveSettings, SETTINGS, STATUS } from "./site"
  */
 
 const STATUS_REQUEST = /\/opening-hours\/v1\/status/;
+const HOURS_REQUEST = /\/opening-hours\/v1\/hours/;
 const OPEN_OR_CLOSED = /^(Open now|Closed)/;
 
 type JsonLd = {
@@ -85,6 +86,36 @@ test("the badge takes the status endpoint's answer, so a cached page isn't stale
   await expect(badge(page)).toHaveText((await status(page)).message);
 });
 
+test("the hours on a cached page catch up: today's row and the special days are today's", async ({ page }) => {
+  skipNearMidnight();
+  // The Visit us page as a cache kept it, from before today became a special day.
+  const cached = await (await page.request.get("/visit-us/")).text();
+  await page.goto(SETTINGS);
+  const blank = page.getByRole("group", { name: "Special day 3" });
+  await blank.getByLabel("Date", { exact: true }).fill(london().date);
+  await blank.getByLabel("Label", { exact: true }).fill("Stocktake");
+  await saveForm(page);
+  await expect(page.getByText("Settings saved.")).toBeVisible();
+
+  await page.route(/\/visit-us\/$/, (route) => route.fulfill({ body: cached, contentType: "text/html; charset=UTF-8" }));
+  await page.goto("/visit-us/");
+  // The block's week and the shortcode's both catch up; the shortcode still leaves out the special days.
+  for (const i of [0, 1]) {
+    await expect(page.getByRole("table", { name: "Opening hours" }).nth(i).locator('[aria-current="date"]'))
+      .toContainText("Stocktake");
+  }
+  await expect(specialDaysTable(page)).toContainText("Stocktake");
+  await expect(page.getByRole("table", { name: "Special days" })).toHaveCount(1);
+
+  // When the hours can't be fetched, the page keeps the ones it came with.
+  await page.route(HOURS_REQUEST, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", (request) => HOURS_REQUEST.test(request.url()));
+  await page.goto("/visit-us/");
+  await failed;
+  await expect(specialDaysTable(page)).toContainText("Oven repairs");
+  await expect(specialDaysTable(page)).not.toContainText("Stocktake");
+});
+
 test("a special day closed today changes the badge", async ({ page }) => {
   skipNearMidnight();
   await page.goto(SETTINGS);
@@ -140,6 +171,17 @@ test("the status endpoint answers with open and a message, uncached", async ({ p
   expect(Object.keys(body).sort()).toEqual(["message", "open"]);
   expect(typeof body.open).toBe("boolean");
   expect(body.message).toMatch(OPEN_OR_CLOSED);
+});
+
+test("the hours endpoint answers with the tables a block shows, uncached", async ({ page }) => {
+  const response = await page.request.get(`${HOURS}?special_days=0`);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  const body = await response.json();
+  expect(Object.keys(body).sort()).toEqual(["html", "version"]);
+  expect(body.html).toContain('<table class="sw-opening-hours__week">');
+  expect(body.html).not.toContain("sw-opening-hours__special");
+  expect((await (await page.request.get(HOURS)).json()).html).toContain('<table class="sw-opening-hours__special">');
 });
 
 test("the shortcodes work in a classic paragraph", async ({ page }) => {

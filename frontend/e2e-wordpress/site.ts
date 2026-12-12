@@ -4,6 +4,7 @@ import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 export const SETTINGS = "/wp-admin/options-general.php?page=sw-opening-hours";
 export const STATUS = "/wp-json/opening-hours/v1/status";
+export const HOURS = "/wp-json/opening-hours/v1/hours";
 
 /**
  * Makes a browser a visitor who isn't logged in: it gets the cookie Playground's auto-login sets once it has logged

@@ -15,7 +15,7 @@ Opening Hours is for shops, cafés and salons that want their hours on their own
 
 * **Your week**: each day closed, or open with one or two times (for a lunch break). A time can run past midnight, such as 18:00 to 02:00.
 * **Special days**: bank holidays, stocktakes, late openings. Closed, or open with their own hours. Days that have passed are removed when you next save.
-* **Opening hours block**, or `[opening_hours]`: the week from Monday with today marked, then the special days in the next 30 days.
+* **Opening hours block**, or `[opening_hours]`: the week from Monday with today marked, then the special days in the next 30 days. It checks again in the visitor's browser too, so a cached page marks the right day.
 * **Open now block**, or `[open_now]`: "Open now · closes at 17:30", "Closed · opens at 08:00 tomorrow", "Closed today: Stocktake · opens at 09:00 on Thursday". It checks again in the visitor's browser, so a cached page doesn't say you're open after you've closed.
 * **Search engines**: pages that show the hours also give them to search engines as structured data (schema.org), special days included, once you add your street address and town. You can turn this off.
 
@@ -33,9 +33,9 @@ It uses the timezone and time format from Settings → General, and your hours s
 
 Yes: turn off "Show special days" in the block's settings, or use `[opening_hours special_days="no"]`.
 
-= Does the open-now badge work with page caching? =
+= Do the blocks work with page caching? =
 
-Yes. The page shows the status from when it was cached, then the badge asks `/wp-json/opening-hours/v1/status` for the current one as the page loads, and every five minutes while it stays open.
+Yes. A cached page first shows what was true when it was cached. Then, as the page loads and every five minutes while it stays open, the badge asks `/wp-json/opening-hours/v1/status` for the current status, and the hours block asks `/wp-json/opening-hours/v1/hours` for today's hours and the special days coming up.
 
 = What does deleting the plugin remove? =
 
