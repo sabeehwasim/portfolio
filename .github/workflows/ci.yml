@@ -57,7 +57,8 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    # A real Postgres for the rate limit's SQL (tests/invoices/test_limits_postgres.py).
+    # A real Postgres for the SQL in the rate limiter and the scraper's page cache (tests/test_limits_postgres.py,
+    # tests/scraper/test_cache.py).
     services:
       postgres:
         image: postgres:17

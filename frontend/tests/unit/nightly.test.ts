@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
 import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { landingSignups, products, rateLimits, sandboxes } from "@/db/schema";
+import { landingSignups, products, rateLimits, sandboxes, scraperPages } from "@/db/schema";
 import { createSandbox, purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
 import { purgeLandingSignups } from "@/features/landing/store";
+import { purgeScraperPages } from "@/features/scraper/purge";
 import { NIGHTLY_JOBS, type NightlyJob, isAuthorizedCron, purgeOldRateLimits, runNightlyJobs } from "@/lib/nightly";
 import { createTestDb } from "../helpers/test-db";
 
@@ -105,11 +106,30 @@ describe("with a database", () => {
     expect(await db.select().from(landingSignups)).toEqual([]);
   });
 
+  it("deletes saved scraper pages more than 30 days old", async () => {
+    const DAY = 24 * HOUR;
+    const page = (url: string, age: number) => ({
+      url,
+      fetchedAt: new Date(NOW.getTime() - age),
+      parser: 1,
+      data: { pages: 1, books: [] },
+    });
+    await db
+      .insert(scraperPages)
+      .values([page("https://books.toscrape.com/old", 31 * DAY), page("https://books.toscrape.com/recent", DAY)]);
+    expect(purgeScraperPages.name).toBe("purge-scraper-pages");
+    expect(await purgeScraperPages.run(db, NOW)).toBe(1);
+    expect(await db.select({ url: scraperPages.url }).from(scraperPages)).toEqual([
+      { url: "https://books.toscrape.com/recent" },
+    ]);
+  });
+
   it("runs every project's cleanup each night", () => {
     expect(NIGHTLY_JOBS.map((job) => job.name)).toEqual([
       "purge-old-rate-limits",
       "purge-old-dashboard-sandboxes",
       "purge-landing-signups",
+      "purge-scraper-pages",
     ]);
   });
 });
