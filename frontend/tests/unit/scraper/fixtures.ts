@@ -22,12 +22,12 @@ export function book(n: number, overrides: Partial<Book> = {}): Book {
 
 export function pageEvent(page: number, pages: number, books: number, extra: Partial<PageEvent> = {}): PageEvent {
   const path = `/catalogue/category/books/travel_2/${page === 1 ? "index" : `page-${page}`}.html`;
-  return { type: "page", page, pages, path, status: 200, books, from: "site", age: null, ...extra };
+  return { type: "page", page, pages, path, status: 200, books, from: "site", age: null, loaded: true, ...extra };
 }
 
 export function bookEvent(index: number, extra: Partial<BookEvent> = {}): BookEvent {
   const path = `/catalogue/book-${index}_${index}/index.html`;
-  return { type: "book", index, book: book(index), from: "site", path, status: 200, age: null, ...extra };
+  return { type: "book", index, book: book(index), from: "site", path, status: 200, age: null, loaded: true, ...extra };
 }
 
 export const note = (message: string): NoteEvent => ({ type: "note", message });

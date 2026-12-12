@@ -52,6 +52,8 @@ class HttpFetcher:
         for attempt in (1, 2):
             try:
                 response = await self._client.get(url)
+            except httpx2.InvalidURL:  # a link the HTTP client won't send, such as one with a tab in it
+                return Fetched(url, 0, None)
             except httpx2.RequestError:  # timeouts, connection errors and answers that can't be decoded
                 if attempt == 2:
                     return Fetched(url, 0, None)

@@ -158,7 +158,11 @@ const request = (path: string, status: number, { result, failed }: { result: str
 });
 
 const ok = (status: number) => status >= 200 && status < 300;
-const failure = (status: number) => ({ result: status === 0 ? "no answer" : "didn't load", failed: true });
+// A page that answered 200 but wasn't the page (a maintenance page, say) couldn't be read.
+const failure = (status: number) => ({
+  result: status === 0 ? "no answer" : ok(status) ? "couldn't be read" : "didn't load",
+  failed: true,
+});
 
 function ago(minutes: number | null): string {
   const m = minutes ?? 0;
@@ -170,13 +174,15 @@ function ago(minutes: number | null): string {
 }
 
 function pageResult(event: PageEvent) {
+  if (!event.loaded) return failure(event.status);
   if (event.from === "cache") return { result: `${books(event.books)}, cached ${ago(event.age)}`, failed: false };
   if (event.from === "saved") return { result: `${books(event.books)}, copy saved ${ago(event.age)}`, failed: false };
   return ok(event.status) ? { result: books(event.books), failed: false } : failure(event.status);
 }
 
 function bookResult(event: BookEvent, status: number) {
-  // Data that wasn't fetched just now has an age; a page that didn't load has none.
+  if (event.loaded === false) return failure(status);
+  // Data that wasn't fetched just now has an age.
   if (event.age === null) return ok(status) ? { result: "from the shop", failed: false } : failure(status);
   return { result: event.from === "cache" ? `cached ${ago(event.age)}` : `copy saved ${ago(event.age)}`, failed: false };
 }

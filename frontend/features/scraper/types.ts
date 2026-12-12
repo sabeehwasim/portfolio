@@ -17,7 +17,10 @@ export type Book = {
   category: string | null;
 };
 
-/** A listing page: its status, how many books it listed, and where it came from. */
+/**
+ * A listing page: its status, how many books it listed, and where it came from. `loaded` is false when the page's
+ * data couldn't be had: no answer, an error, or a page that came back but wasn't a listing.
+ */
 export type PageEvent = {
   type: "page";
   page: number;
@@ -27,9 +30,12 @@ export type PageEvent = {
   books: number;
   from: Source;
   age: number | null;
+  loaded: boolean;
 };
 
-/** A book, in listing order. Path, status and age describe its own page, and are null without book pages. */
+/**
+ * A book, in listing order. Path, status, age and `loaded` describe its own page, and are null without book pages.
+ */
 export type BookEvent = {
   type: "book";
   index: number;
@@ -38,6 +44,7 @@ export type BookEvent = {
   path: string | null;
   status: number | null;
   age: number | null;
+  loaded: boolean | null;
 };
 
 export type NoteEvent = { type: "note"; message: string };

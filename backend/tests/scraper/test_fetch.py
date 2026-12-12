@@ -88,3 +88,10 @@ async def test_an_answer_that_cant_be_decoded_is_retried_then_given_up():
     fetcher, calls = _fetcher(httpx2.DecodingError, httpx2.DecodingError)
     assert await fetcher.get(URL) == Fetched(URL, 0, None)
     assert len(calls) == 2
+
+
+async def test_a_url_the_client_refuses_is_a_page_that_didnt_load():
+    fetcher, calls = _fetcher(200)
+    url = BASE + "catalogue/a\tb/index.html"  # a tab in a link: the HTTP client won't send it
+    assert await fetcher.get(url) == Fetched(url, 0, None)
+    assert calls == []

@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 
 from app.scraper.site import DEFAULT_SITE
 
-PARSER_VERSION = 1  # raise when the parsers change what they read, so older rows are fetched again
+PARSER_VERSION = 2  # raise when the parsers change what they read, so older rows are fetched again
 FRESH = timedelta(hours=1)
 SAVED = timedelta(days=30)
 

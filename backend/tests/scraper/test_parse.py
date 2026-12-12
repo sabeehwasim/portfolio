@@ -14,7 +14,7 @@ def _pod(inner: str, href: str = "a_1/index.html", title: str = "A Book") -> str
 def test_listing_fields():
     listing = parse_listing(respond(TRAVEL_PATH)[1], BASE + TRAVEL_PATH)
     assert len(listing.books) == 11
-    assert listing.pages == 1
+    assert listing.pages is None  # one page, so no pager
     book = TRAVEL[0]
     assert listing.books[0] == ListingBook(
         title=book.title, url=BASE + book.path, price=Decimal(book.price), rating=book.rating, in_stock=True)
@@ -79,9 +79,9 @@ def test_a_mojibake_pound_still_reads():
     assert parse_listing(page, URL).books[0].price == Decimal("45.17")
 
 
-def test_no_pager_is_one_page_and_an_empty_page_has_no_books():
+def test_without_a_pager_the_page_count_is_unknown_and_an_empty_page_has_no_books():
     assert parse_listing("<html><body><p>Nothing here</p></body></html>", URL) == parse_listing("", URL)
-    assert parse_listing("", URL).books == [] and parse_listing("", URL).pages == 1
+    assert parse_listing("", URL).books == [] and parse_listing("", URL).pages is None
 
 
 def test_a_book_page_with_pieces_missing():

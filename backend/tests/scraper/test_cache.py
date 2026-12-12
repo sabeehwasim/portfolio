@@ -19,7 +19,7 @@ TIMEOUT = "set local statement_timeout = 3000"
 
 
 def test_the_windows():
-    assert (FRESH, SAVED, PARSER_VERSION) == (timedelta(hours=1), timedelta(days=30), 1)
+    assert (FRESH, SAVED, PARSER_VERSION) == (timedelta(hours=1), timedelta(days=30), 2)
 
 
 def test_memory_cache_keeps_the_newest():

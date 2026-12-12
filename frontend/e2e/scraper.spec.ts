@@ -116,7 +116,7 @@ test("a saved copy shows its note", async ({ page }) => {
   const note = "The shop didn't answer for page 1, so a copy saved 3 hours ago was used.";
   const listing = "/catalogue/category/books/travel_2/index.html";
   await cannedRun(page, [
-    { type: "page", page: 1, pages: 1, path: listing, status: 503, books: 2, from: "saved", age: 180 },
+    { type: "page", page: 1, pages: 1, path: listing, status: 503, books: 2, from: "saved", age: 180, loaded: true },
     { type: "note", message: note },
     ...[1, 2].map((n) => ({
       type: "book",
@@ -126,6 +126,7 @@ test("a saved copy shows its note", async ({ page }) => {
       path: new URL(cannedBook(n).url).pathname,
       status: 503,
       age: 180,
+      loaded: true,
     })),
     { type: "done", books: 2, seconds: 1.2, fromSite: 0, fromCache: 0, saved: 2, stopped: false, reason: "complete" },
   ]);
@@ -142,7 +143,17 @@ test("a saved copy shows its note", async ({ page }) => {
 test("fits a 360 px screen, with only the table scrolling sideways", async ({ page }) => {
   const books = Array.from({ length: 11 }, (_, i) => i + 1);
   await cannedRun(page, [
-    { type: "page", page: 1, pages: 1, path: "/catalogue/category/books/travel_2/index.html", status: 200, books: 11, from: "site", age: null },
+    {
+      type: "page",
+      page: 1,
+      pages: 1,
+      path: "/catalogue/category/books/travel_2/index.html",
+      status: 200,
+      books: 11,
+      from: "site",
+      age: null,
+      loaded: true,
+    },
     ...books.map((n) => ({
       type: "book",
       index: n,
@@ -151,6 +162,7 @@ test("fits a 360 px screen, with only the table scrolling sideways", async ({ pa
       path: new URL(cannedBook(n).url).pathname,
       status: 200,
       age: null,
+      loaded: true,
     })),
     { type: "done", books: 11, seconds: 2.4, fromSite: 11, fromCache: 0, saved: 0, stopped: false, reason: "complete" },
   ]);

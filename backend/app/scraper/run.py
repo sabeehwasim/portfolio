@@ -84,6 +84,7 @@ async def scrape(
     counts: dict[Source, int] = {"site": 0, "cache": 0, "saved": 0}
     sent = 0
     reason: Reason = "complete"
+    arriving: list[tuple[str, asyncio.Task[_Got], datetime]] = []  # the current page's book pages, until saved
     pages = min(n for n in (request.pages, max_pages, request.category.pages) if n is not None)
 
     async def in_time(work: Awaitable[T]) -> T:
@@ -128,7 +129,7 @@ async def scrape(
                             "are missing.")
                 page += 1
                 continue
-            if page == 1:
+            if page == 1 and got.data["pages"] is not None:
                 pages = min(pages, got.data["pages"])
             listed = [book for book in got.data["books"] if on_site(book["url"], base)]
             yield _page_event(page, pages, path_of(url), got, len(listed))
@@ -144,19 +145,17 @@ async def scrape(
                     sent += 1
                     counts[got.source] += 1
                     yield {"type": "book", "index": sent, "book": _book(book, None, request.category),
-                           "from": got.source, "path": None, "status": None, "age": None}
+                           "from": got.source, "path": None, "status": None, "age": None, "loaded": None}
             else:
                 cached_books = await asyncio.to_thread(cache.get_many, [book["url"] for book in take])
                 when = now()
                 tasks = [asyncio.create_task(_get(book["url"], cached_books.get(book["url"]), when, limited,
                                                   _details_data)) for book in take]
                 running.update(tasks)
+                arriving = [(book["url"], task, when) for book, task in zip(take, tasks)]
                 missing: list[str] = []
-                new: list[tuple[str, dict[str, Any], datetime]] = []
                 for book, task in zip(take, tasks):
                     detail = await in_time(task)
-                    if detail.fresh:
-                        new.append((book["url"], detail.data, when))
                     source = detail.source if detail.data is not None else got.source
                     if detail.data is None:
                         missing.append(book["title"])
@@ -164,9 +163,10 @@ async def scrape(
                     counts[source] += 1
                     yield {"type": "book", "index": sent, "book": _book(book, detail.data, request.category),
                            "from": source, "path": path_of(book["url"]), "status": detail.status,
-                           "age": detail.age if detail.data is not None else None}
-                if new:
-                    await asyncio.to_thread(cache.put_many, new)
+                           "age": detail.age if detail.data is not None else None,
+                           "loaded": detail.data is not None}
+                await _keep(cache, arriving)
+                arriving = []
                 if missing:
                     yield _note(f"The page for ‘{missing[0]}’ didn't load, so its stock and code are empty."
                                 if len(missing) == 1 else
@@ -178,6 +178,9 @@ async def scrape(
     except _TimeUp:
         reason = "time_limit"
     finally:
+        # Book pages that arrived before a time limit or a Stop are kept too, so a rerun doesn't ask for them again.
+        if arriving:
+            await _keep(cache, arriving)
         for task in running:
             task.cancel()
         if running:
@@ -203,15 +206,30 @@ async def _get(url: str, cached: Cached | None, when: datetime, get: Callable[[s
     return _Got(None, "site", fetched.status, None)
 
 
+async def _keep(cache: PageCache, pages: list[tuple[str, asyncio.Task[_Got], datetime]]) -> None:
+    """Saves the book pages that came from the shop just now, among those that have arrived."""
+    new = [(url, task.result().data, when) for url, task, when in pages
+           if task.done() and not task.cancelled() and task.exception() is None and task.result().fresh]
+    if new:
+        await asyncio.to_thread(cache.put_many, new)
+
+
 def _listing_data(html: str, url: str) -> dict[str, Any]:
+    """A listing page's data. A page with no books isn't a listing (a maintenance or holding page, say), so it
+    counts as one that didn't load: it isn't cached, and a saved copy is used instead if there is one."""
     listing = parse_listing(html, url)
+    if not listing.books:
+        raise ValueError("no books on the page")
     return {"pages": listing.pages, "books": [
         {"title": book.title, "url": book.url, "price": None if book.price is None else str(book.price),
          "rating": book.rating, "inStock": book.in_stock} for book in listing.books]}
 
 
 def _details_data(html: str) -> dict[str, Any]:
+    """A book page's data. A page with neither a code nor a stock count isn't a book page, so it didn't load."""
     details = parse_book(html)
+    if details.upc is None and details.stock is None:
+        raise ValueError("no book details on the page")
     return {"title": details.title, "upc": details.upc, "stock": details.stock, "category": details.category}
 
 
@@ -230,7 +248,7 @@ def _book(listed: dict[str, Any], details: dict[str, Any] | None, category: Cate
 
 def _page_event(page: int, pages: int, path: str, got: _Got, books: int) -> dict[str, Any]:
     return {"type": "page", "page": page, "pages": pages, "path": path, "status": got.status, "books": books,
-            "from": got.source, "age": got.age}
+            "from": got.source, "age": got.age, "loaded": got.data is not None}
 
 
 def _note(message: str) -> dict[str, Any]:

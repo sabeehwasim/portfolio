@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -69,11 +70,11 @@ async def test_events_in_order_for_a_category():
     events, fetcher = await _run(RunRequest(TRAVEL_CAT, 1, True))
     assert [event["type"] for event in events] == ["page"] + ["book"] * 11 + ["done"]
     assert events[0] == {"type": "page", "page": 1, "pages": 1, "path": "/" + TRAVEL_PATH, "status": 200,
-                         "books": 11, "from": "site", "age": None}
+                         "books": 11, "from": "site", "age": None, "loaded": True}
     books = _of(events, "book")
     assert [event["index"] for event in books] == list(range(1, 12))
     assert books[0] == {"type": "book", "index": 1, "book": _book(TRAVEL[0]), "from": "site",
-                        "path": "/" + TRAVEL[0].path, "status": 200, "age": None}
+                        "path": "/" + TRAVEL[0].path, "status": 200, "age": None, "loaded": True}
     assert events[-1] == {"type": "done", "books": 11, "seconds": 0.0, "fromSite": 11, "fromCache": 0, "saved": 0,
                           "stopped": False, "reason": "complete"}
     assert fetcher.calls == [TRAVEL_PATH] + [book.path for book in TRAVEL]
@@ -97,7 +98,7 @@ async def test_no_book_pages_without_details():
     assert fetcher.calls == [TRAVEL_PATH]
     first = _of(events, "book")[0]
     assert first == {"type": "book", "index": 1, "book": _book(TRAVEL[0], stock=None, upc=None), "from": "site",
-                     "path": None, "status": None, "age": None}
+                     "path": None, "status": None, "age": None, "loaded": None}
     events, _ = await _run(RunRequest(ALL_BOOKS, 1, False))
     assert {event["book"]["category"] for event in _of(events, "book")} == {None}
 
@@ -142,7 +143,7 @@ async def test_a_fresh_cache_is_used_without_asking_the_shop():
     events, fetcher = await _run(RunRequest(TRAVEL_CAT, 1, True), cache=cache, now=T0 + timedelta(minutes=10))
     assert fetcher.calls == []
     assert events[0] == {"type": "page", "page": 1, "pages": 1, "path": "/" + TRAVEL_PATH, "status": 200, "books": 11,
-                         "from": "cache", "age": 10}
+                         "from": "cache", "age": 10, "loaded": True}
     assert {(event["from"], event["age"]) for event in _of(events, "book")} == {("cache", 10)}
     assert events[-1]["fromCache"] == 11 and events[-1]["fromSite"] == 0
 
@@ -160,7 +161,7 @@ async def test_a_saved_copy_when_the_shop_fails():
     events, _ = await _run(RunRequest(TRAVEL_CAT, 1, True), PracticeFetcher(fail_all=True), cache,
                            now=T0 + timedelta(hours=3))
     assert events[0] == {"type": "page", "page": 1, "pages": 1, "path": "/" + TRAVEL_PATH, "status": 503,
-                         "books": 11, "from": "saved", "age": 180}
+                         "books": 11, "from": "saved", "age": 180, "loaded": True}
     assert _of(events, "note")[0] == {
         "type": "note", "message": "The shop didn't answer for page 1, so a copy saved 3 hours ago was used."}
     assert {(event["from"], event["status"], event["age"]) for event in _of(events, "book")} == {("saved", 503, 180)}
@@ -180,7 +181,7 @@ async def test_the_shop_down_with_nothing_saved():
     events, _ = await _run(RunRequest(TRAVEL_CAT, 1, True), PracticeFetcher(fail_all=True))
     assert events == [
         {"type": "page", "page": 1, "pages": 1, "path": "/" + TRAVEL_PATH, "status": 503, "books": 0, "from": "site",
-         "age": None},
+         "age": None, "loaded": False},
         {"type": "note", "message": "The shop didn't answer for page 1, and there's no saved copy yet."},
         {"type": "done", "books": 0, "seconds": 0.0, "fromSite": 0, "fromCache": 0, "saved": 0, "stopped": True,
          "reason": "site_down"},
@@ -200,7 +201,7 @@ async def test_a_failing_book_page_keeps_the_listing_data():
     events, _ = await _run(RunRequest(MYSTERY_CAT, 2, True))
     failed = next(event for event in _of(events, "book") if event["path"] == "/" + FAILING_BOOK)
     assert failed["book"] == _book(MYSTERY[25], stock=None, upc=None)
-    assert (failed["status"], failed["from"]) == (500, "site")
+    assert (failed["status"], failed["from"], failed["loaded"]) == (500, "site", False)
     assert _of(events, "note") == [{"type": "note", "message": f"The page for ‘{MYSTERY[25].title}’ didn't load, so "
                                                                 "its stock and code are empty."}]
     assert events[-1]["books"] == 32
@@ -251,3 +252,72 @@ async def test_a_page_the_parser_cant_read_counts_as_not_loaded(monkeypatch):
     assert {event["book"]["stock"] for event in _of(events, "book")} == {None}
     assert _of(events, "note") == [{"type": "note",
                                      "message": "11 book pages didn't load, so their stock and codes are empty."}]
+
+
+# A page the shop's host might send instead of the shop: a maintenance or "site suspended" page, with a 200.
+NOT_THE_SHOP = "<html><body><h1>Down for maintenance</h1><p>Back soon.</p></body></html>"
+
+
+async def test_a_page_that_isnt_a_listing_uses_the_saved_copy_and_keeps_it():
+    cache = MemoryPageCache()
+    await _run(RunRequest(TRAVEL_CAT, 1, False), cache=cache, now=T0 - timedelta(hours=3))
+    events, _ = await _run(RunRequest(TRAVEL_CAT, 1, False), PracticeFetcher(pages={TRAVEL_PATH: NOT_THE_SHOP}), cache)
+    assert [(page["from"], page["status"], page["books"], page["loaded"]) for page in _of(events, "page")] == [
+        ("saved", 200, 11, True)]
+    assert len(_of(events, "book")) == 11 and events[-1]["reason"] == "complete"
+    assert cache.get_many([BASE + TRAVEL_PATH])[BASE + TRAVEL_PATH].fetched_at == T0 - timedelta(hours=3)
+
+
+async def test_a_page_that_isnt_a_listing_with_nothing_saved_is_the_shop_down():
+    cache = MemoryPageCache()
+    events, _ = await _run(RunRequest(TRAVEL_CAT, 1, False), PracticeFetcher(pages={TRAVEL_PATH: NOT_THE_SHOP}), cache)
+    assert [(page["status"], page["books"], page["loaded"]) for page in _of(events, "page")] == [(200, 0, False)]
+    assert events[-1]["reason"] == "site_down"
+    assert cache.get_many([BASE + TRAVEL_PATH]) == {}
+
+
+async def test_a_book_page_without_its_details_is_not_kept():
+    cache = MemoryPageCache()
+    fetcher = PracticeFetcher(pages={TRAVEL[0].path: NOT_THE_SHOP})
+    events, _ = await _run(RunRequest(TRAVEL_CAT, 1, True), fetcher, cache)
+    first = _of(events, "book")[0]
+    assert first["book"] == _book(TRAVEL[0], stock=None, upc=None)
+    assert (first["status"], first["loaded"]) == (200, False)
+    assert _of(events, "note") == [{"type": "note", "message": f"The page for ‘{TRAVEL[0].title}’ didn't load, so "
+                                                                "its stock and code are empty."}]
+    assert cache.get_many([BASE + TRAVEL[0].path]) == {}
+
+
+async def test_book_events_say_whether_their_page_loaded():
+    events, _ = await _run(RunRequest(TRAVEL_CAT, 1, True))
+    assert {event["loaded"] for event in _of(events, "book")} == {True}
+    events, _ = await _run(RunRequest(TRAVEL_CAT, 1, False))
+    assert {event["loaded"] for event in _of(events, "book")} == {None}
+
+
+async def test_a_listing_without_a_pager_keeps_the_requested_pages():
+    first = "catalogue/category/books/mystery_3/index.html"
+    without_pager = re.sub(r'<ul class="pager">.*?</ul>', "", respond(first)[1], flags=re.S)
+    assert "pager" not in without_pager
+    events, _ = await _run(RunRequest(MYSTERY_CAT, 2, False), PracticeFetcher(pages={first: without_pager}))
+    assert [(page["page"], page["pages"]) for page in _of(events, "page")] == [(1, 2), (2, 2)]
+    assert len(_of(events, "book")) == 32
+
+
+async def test_book_pages_that_arrived_before_the_time_limit_are_kept():
+    cache = MemoryPageCache()
+    slow = {book.path: 2.0 for book in TRAVEL[2:]}
+    await _run(RunRequest(TRAVEL_CAT, 1, True), PracticeFetcher(slow), cache, clock=time.monotonic, time_limit=0.3)
+    kept = cache.get_many([BASE + book.path for book in TRAVEL])
+    assert sorted(kept) == sorted(BASE + book.path for book in TRAVEL[:2])
+
+
+async def test_closing_the_run_keeps_the_book_pages_that_arrived():
+    cache = MemoryPageCache()
+    slow = {book.path: 5.0 for book in TRAVEL[1:]}
+    run = scrape(RunRequest(TRAVEL_CAT, 1, True), PracticeFetcher(slow), cache, base=BASE, clock=lambda: 0.0,
+                 now=lambda: T0)
+    assert (await anext(run))["type"] == "page"
+    assert (await anext(run))["type"] == "book"
+    await run.aclose()
+    assert list(cache.get_many([BASE + book.path for book in TRAVEL])) == [BASE + TRAVEL[0].path]

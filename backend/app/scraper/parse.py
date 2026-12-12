@@ -30,7 +30,7 @@ class ListingBook:
 @dataclass(frozen=True)
 class Listing:
     books: list[ListingBook]
-    pages: int
+    pages: int | None  # None without a pager
 
 
 @dataclass(frozen=True)
@@ -42,12 +42,12 @@ class Details:
 
 
 def parse_listing(html: str, page_url: str) -> Listing:
-    """The books on a listing page, in order, and how many pages the listing has (1 without a pager)."""
+    """The books on a listing page, in order, and how many pages the listing has (None without a pager)."""
     soup = BeautifulSoup(html, "html.parser")
     books = [book for pod in soup.select("article.product_pod") if (book := _listing_book(pod, page_url))]
     pager = soup.select_one("ul.pager li.current")
     pages = _PAGES.search(_text(pager)) if pager else None
-    return Listing(books=books, pages=max(1, int(pages.group(1))) if pages else 1)
+    return Listing(books=books, pages=max(1, int(pages.group(1))) if pages else None)
 
 
 def parse_book(html: str) -> Details:

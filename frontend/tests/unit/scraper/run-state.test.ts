@@ -76,6 +76,25 @@ describe("runReducer", () => {
     expect(state.notes).toEqual(["2 book pages didn't load, so their stock and codes are empty."]);
   });
 
+  it("a page that came back but couldn't be read is logged as a failure, not as data from the shop", () => {
+    const state = play(
+      start("all", 1),
+      ...fed(
+        pageEvent(1, 1, 0, { loaded: false }),
+        bookEvent(1, { loaded: false }),
+        bookEvent(2, { status: 0, loaded: false }),
+        bookEvent(3, { status: 503, loaded: false }),
+      ),
+    );
+    expect(state.log.map(words).reverse()).toEqual([
+      "/catalogue/category/books/travel_2/index.html 200 couldn't be read",
+      "/catalogue/book-1_1/index.html 200 couldn't be read",
+      "/catalogue/book-2_2/index.html 0 no answer",
+      "/catalogue/book-3_3/index.html 503 didn't load",
+    ]);
+    expect(state.log.every((line) => line.kind === "request" && line.failed)).toBe(true);
+  });
+
   it("says each finished page", () => {
     const state = play(start("mystery_3", 2), ...fed(pageEvent(1, 2, 2), bookEvent(1), bookEvent(2), pageEvent(2, 2, 1)));
     expect(state.announcement).toBe("Page 1 of 2 done: 2 books so far.");
