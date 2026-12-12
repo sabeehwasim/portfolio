@@ -36,9 +36,33 @@ interface TableExportValues {
   parseNumber(text: string): ParsedNumber | null;
 }
 
+interface TableExportText {
+  toCsv(rows: string[][]): string;
+  toTsv(rows: string[][]): string;
+  defuse(cell: string): string;
+}
+
+interface ZipEntry {
+  name: string;
+  data: Uint8Array;
+}
+
+interface TableExportZip {
+  crc32(bytes: Uint8Array): number;
+  zipStored(entries: ZipEntry[]): Uint8Array;
+}
+
+interface TableExportXlsx {
+  sheetName(name: string): string;
+  buildXlsx(table: TableData): Uint8Array;
+}
+
 interface TableExportApi {
   read: TableExportRead;
   values: TableExportValues;
+  text: TableExportText;
+  zip: TableExportZip;
+  xlsx: TableExportXlsx;
 }
 
 // eslint-disable-next-line no-var
