@@ -64,6 +64,7 @@ function focusSoon(selector: string) {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
 }
 
+// Every id is a UUID or one the saved board's check let through (letters, digits, - and _), so it's safe in a selector.
 const cardButton = (cardId: string) => `[data-open-card="${cardId}"]`;
 const columnMenuButton = (columnId: string) => `[data-column="${columnId}"] [aria-haspopup="menu"]`;
 

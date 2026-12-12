@@ -6,7 +6,9 @@ export const STORAGE_KEY = "dotwell-board:v1";
 
 export type LoadNotice = "unreadable" | "unsaved";
 
-const ID = z.string().min(1).max(100);
+// The page's ids are UUIDs. Anything outside letters, digits, - and _ is refused, so an id can always sit inside the
+// page's own selectors (focus goes back to a card or a column by its id).
+const ID = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const title = (max: number) => z.string().max(max).regex(/\S/);
 
 // A label, person or due date that can't be read is read as none: one bad field never costs the visitor the board.

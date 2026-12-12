@@ -38,6 +38,9 @@ describe("saving the board in the browser", () => {
     expect(storage.items.get(STORAGE_KEY)).toBe(JSON.stringify(changed));
     expect(loadBoard(storage, TODAY, counter())).toEqual({ board: changed, notice: null });
     expect(parseBoard(JSON.stringify(changed))).toEqual(changed);
+    // The page's own ids are UUIDs.
+    const real = seedBoard(TODAY, () => crypto.randomUUID());
+    expect(parseBoard(JSON.stringify(real))).toEqual(real);
   });
 
   it.each([
@@ -85,6 +88,23 @@ describe("saving the board in the browser", () => {
         ...board,
         columns: [...board.columns, ...Array.from({ length: 7 }, (_, i) => ({ id: `extra-${i}`, title: "More", cardIds: [] }))],
       })),
+    ],
+    [
+      "a card id the page's selectors can't hold",
+      broken((board) => {
+        const id = board.columns[0].cardIds[0];
+        const odd = 'card"]';
+        const { [id]: card, ...rest } = board.cards;
+        return {
+          ...board,
+          cards: { ...rest, [odd]: { ...card, id: odd } },
+          columns: board.columns.map((c, i) => (i === 0 ? { ...c, cardIds: [odd, ...c.cardIds.slice(1)] } : c)),
+        };
+      }),
+    ],
+    [
+      "a column id the page's selectors can't hold",
+      broken((board) => ({ ...board, columns: board.columns.map((c, i) => (i === 0 ? { ...c, id: "to do" } : c)) })),
     ],
   ])("falls back to the sample board when the saved data is broken: %s", (_, raw) => {
     expect(parseBoard(raw)).toBeNull();
