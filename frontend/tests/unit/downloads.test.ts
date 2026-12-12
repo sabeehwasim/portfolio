@@ -1,9 +1,11 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { downloadSize } from "@/lib/downloads";
+import SIZES from "@/lib/download-sizes.json";
 import { DOWNLOADS, zipFolder } from "@/scripts/build-downloads.mjs";
 import { readZip } from "./extension/zip-reader";
 
@@ -20,6 +22,26 @@ describe("the site's downloads", () => {
       expect(zipFolder(folder, prefix, exclude).equals(committed), `${file} is out of date: run npm run downloads`).toBe(
         true,
       );
+    }
+  });
+
+  it("the sizes the pages give are the committed zips' sizes", () => {
+    const sizes: Record<string, number> = SIZES;
+    expect(Object.keys(sizes).sort()).toEqual(DOWNLOADS.map(({ file }) => file.replace(/^public/, "")).sort());
+    for (const { file } of DOWNLOADS) {
+      expect(sizes[file.replace(/^public/, "")], `${file}'s size is out of date: run npm run downloads`).toBe(
+        statSync(join(FRONTEND, file)).size,
+      );
+    }
+  });
+
+  it("downloadSize doesn't read public/, so a page rendered on request, away from the files, has it too", () => {
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(tmpdir());
+    try {
+      const bytes = statSync(join(FRONTEND, "public/downloads/table-export.zip")).size;
+      expect(downloadSize("/downloads/table-export.zip")).toBe(`${Math.ceil(bytes / 1024)} KB`);
+    } finally {
+      cwd.mockRestore();
     }
   });
 

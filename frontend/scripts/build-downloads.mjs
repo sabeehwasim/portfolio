@@ -1,5 +1,6 @@
-// Makes the zips the site offers for download from the folders they come from: `npm run downloads`.
-// A unit test checks that each committed zip is exactly its folder zipped, so a zip left out of date fails the tests.
+// Makes the zips the site offers for download from the folders they come from, and lib/download-sizes.json, the
+// sizes their links give: `npm run downloads`. Unit tests check that each committed zip is exactly its folder zipped
+// and that the sizes are theirs, so a zip or a size left out of date fails the tests.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -145,12 +146,20 @@ export function zipFolder(folder, prefix, exclude) {
   return Buffer.concat([...entries, directoryBytes, end]);
 }
 
+/** Where the sizes go: the site reads them from here, so a page rendered on request needn't find public/. */
+const SIZES = "lib/download-sizes.json";
+
 if (import.meta.main) {
+  /** @type {Record<string, number>} each zip's bytes, by the path its link gives */
+  const sizes = {};
   for (const { folder, prefix, file, exclude } of DOWNLOADS) {
     const zip = zipFolder(folder, prefix, exclude);
     const path = join(FRONTEND, file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, zip);
+    sizes[file.replace(/^public/, "")] = zip.length;
     console.log(`${file}: ${zip.length} bytes`);
   }
+  writeFileSync(join(FRONTEND, SIZES), `${JSON.stringify(sizes, null, 2)}\n`);
+  console.log(`${SIZES}: written`);
 }
