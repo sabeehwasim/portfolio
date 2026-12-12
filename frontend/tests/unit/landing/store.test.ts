@@ -17,28 +17,18 @@ describe("saveSignup", () => {
     db = await createTestDb();
   });
 
-  it("saves a sign-up and gives back what was stored, without the address", async () => {
-    const result = await saveSignup(db, MAYA, KEY);
-    expect(result).toEqual({
-      status: "saved",
-      id: expect.any(String),
-      receipt: { firstName: "Maya", emailMasked: "m•••@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" },
-    });
+  it("saves a sign-up without the address", async () => {
+    expect(await saveSignup(db, MAYA, KEY)).toEqual({ status: "saved" });
     const rows = await db.select().from(landingSignups);
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain("maya@example.com");
   });
 
-  it("reports a second sign-up with the same key as existing, with the stored row", async () => {
-    const first = await saveSignup(db, MAYA, KEY);
-    const second = await saveSignup(db, { ...MAYA, firstName: "Sam", note: null }, KEY);
-    expect(first.status).toBe("saved");
-    expect(second).toEqual({
-      status: "exists",
-      id: first.status === "saved" ? first.id : "",
-      receipt: { firstName: "Maya", emailMasked: "m•••@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" },
-    });
-    expect(await db.select().from(landingSignups)).toHaveLength(1);
+  it("reports a second sign-up with the same key as existing, and leaves the first one as it was", async () => {
+    expect(await saveSignup(db, MAYA, KEY)).toEqual({ status: "saved" });
+    expect(await saveSignup(db, { ...MAYA, firstName: "Sam", note: null }, KEY)).toEqual({ status: "exists" });
+    const rows = await db.select().from(landingSignups);
+    expect(rows.map((row) => [row.firstName, row.note])).toEqual([["Maya", "Peak alerts"]]);
   });
 
   it("takes no more once the waitlist is full", async () => {

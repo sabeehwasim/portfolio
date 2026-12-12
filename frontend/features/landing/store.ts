@@ -1,40 +1,25 @@
-import { count, eq, lt } from "drizzle-orm";
+import { count, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { landingSignups } from "@/db/schema";
 import type { NightlyJob } from "@/lib/nightly";
-import { type Bakes, type Jar, type SignupInput, type SignupReceipt, maskEmail } from "./signup";
+import { type SignupInput, maskEmail } from "./signup";
 
 /** Sign-ups the demo's table holds at most, so a flood from many networks still can't fill the database. */
 export const WAITLIST_CAPACITY = 2_000;
 
 const DAY_MS = 24 * 3600 * 1000;
 
-export type SaveResult =
-  | { status: "saved"; id: string; receipt: SignupReceipt }
-  | { status: "exists"; id: string; receipt: SignupReceipt }
-  | { status: "full" };
-
-type Row = typeof landingSignups.$inferSelect;
-
-function receiptOf(row: Row): SignupReceipt {
-  return {
-    firstName: row.firstName,
-    emailMasked: row.emailMasked,
-    jar: row.jar as Jar,
-    bakes: row.bakes as Bakes,
-    note: row.note,
-  };
-}
+export type SaveResult = { status: "saved" } | { status: "exists" } | { status: "full" };
 
 /**
- * Stores a sign-up under its email key. One row per key: a repeat is reported with the row already there, for the
- * caller to decide what the visitor may see of it.
+ * Stores a sign-up under its email key, one row per key. A repeat leaves the first row as it was and is only reported
+ * as existing: nothing of a stored row ever comes back, so no caller can show it to anyone.
  */
 export async function saveSignup(db: Db, input: SignupInput, key: string): Promise<SaveResult> {
   const [{ rows }] = await db.select({ rows: count() }).from(landingSignups);
   if (rows >= WAITLIST_CAPACITY) return { status: "full" };
 
-  const [saved] = await db
+  const saved = await db
     .insert(landingSignups)
     .values({
       firstName: input.firstName,
@@ -45,11 +30,8 @@ export async function saveSignup(db: Db, input: SignupInput, key: string): Promi
       note: input.note,
     })
     .onConflictDoNothing({ target: landingSignups.emailKey })
-    .returning();
-  if (saved) return { status: "saved", id: saved.id, receipt: receiptOf(saved) };
-
-  const [existing] = await db.select().from(landingSignups).where(eq(landingSignups.emailKey, key));
-  return { status: "exists", id: existing.id, receipt: receiptOf(existing) };
+    .returning({ id: landingSignups.id });
+  return saved.length > 0 ? { status: "saved" } : { status: "exists" };
 }
 
 export const purgeOldLandingSignups: NightlyJob = {

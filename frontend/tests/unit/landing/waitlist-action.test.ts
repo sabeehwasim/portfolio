@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/db/client";
 import { landingSignups, rateLimits } from "@/db/schema";
 import { type WaitlistState, joinWaitlist } from "@/features/landing/actions";
+import { emailKey, signupCookie } from "@/features/landing/email-key";
 import { LANDING_LIMIT, SIGNUP_COOKIE } from "@/features/landing/limits";
 import { WAITLIST_CAPACITY } from "@/features/landing/store";
 import { createTestDb } from "../../helpers/test-db";
@@ -61,24 +62,44 @@ afterEach(() => {
 describe("joining the waitlist", () => {
   it("saves a valid sign-up and remembers this browser", async () => {
     expect(await joinWaitlist(IDLE, form(MAYA))).toEqual({ status: "saved", again: false, receipt: MAYA_RECEIPT });
-    const rows = await db.select().from(landingSignups);
-    expect(rows).toHaveLength(1);
+    expect(await db.select().from(landingSignups)).toHaveLength(1);
+    const token = signupCookie(emailKey("maya@example.com", "e2e-only-secret"), "e2e-only-secret");
+    expect(token).toMatch(/^[0-9a-f]{32}$/);
     expect(sets).toEqual([
-      [
-        SIGNUP_COOKIE,
-        rows[0].id,
-        expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/landing", maxAge: 86_400 }),
-      ],
+      [SIGNUP_COOKIE, token, expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/landing", maxAge: 86_400 })],
     ]);
     expect(SIGNUP_COOKIE).toBe("leavenly_signup");
   });
 
-  it("the same browser signing up the same email again is told it's already on the list", async () => {
+  it("a fresh browser can't tell whether an email was already on the list", async () => {
+    const SAM = { ...MAYA, firstName: "Sam", note: "" };
+    // One browser sends the same sign-up twice: what it sees, and every cookie it's given.
+    async function twice() {
+      jar.clear();
+      sets.length = 0;
+      const answers = [await joinWaitlist(IDLE, form(SAM)), await joinWaitlist(IDLE, form(SAM))];
+      return { answers, cookies: sets.map(([name, value]) => [name, value]) };
+    }
+
+    const notListed = await twice();
+    db = await createTestDb();
+    current.db = db;
+    jar.clear();
+    await joinWaitlist(IDLE, form(MAYA)); // someone else signs this email up first
+    const listed = await twice();
+
+    expect(listed).toEqual(notListed);
+    expect(notListed.answers.map((answer) => (answer as { again: boolean }).again)).toEqual([false, true]);
+    expect(notListed.cookies).toHaveLength(2);
+    expect((await db.select().from(landingSignups)).map((row) => row.firstName)).toEqual(["Maya"]);
+  });
+
+  it("the same browser signing up the same email again is told so, with what it sent this time", async () => {
     await joinWaitlist(IDLE, form(MAYA));
-    expect(await joinWaitlist(IDLE, form({ ...MAYA, firstName: "Maya", note: "" }))).toEqual({
+    expect(await joinWaitlist(IDLE, form({ ...MAYA, firstName: "Ana", note: "" }))).toEqual({
       status: "saved",
       again: true,
-      receipt: MAYA_RECEIPT,
+      receipt: { ...MAYA_RECEIPT, firstName: "Ana", note: null },
     });
     expect(await db.select().from(landingSignups)).toHaveLength(1);
   });

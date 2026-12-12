@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { getDb } from "@/db/client";
 import { checkRateLimit, clientIp, hashClientKey, networkKey } from "@/lib/rate-limit";
-import { emailKey } from "./email-key";
+import { emailKey, signupCookie } from "./email-key";
 import { LANDING_LIMIT, SIGNUP_COOKIE, SIGNUP_COOKIE_MAX_AGE } from "./limits";
 import { type FieldErrors, type FieldName, type SignupReceipt, checkSignup, maskEmail } from "./signup";
 import { saveSignup } from "./store";
@@ -24,9 +24,10 @@ function limitedMessage(retryAfterSeconds: number): string {
 }
 
 /**
- * The waitlist form's action. The fields are checked again here, whatever the browser did. Nothing about another
- * visitor's sign-up ever comes back: a repeat email from another browser gets the same answer as a first sign-up,
- * built from what was sent, and only the browser that signed up is told it's already on the list.
+ * The waitlist form's action. The fields are checked again here, whatever the browser did. Nothing stored ever comes
+ * back: whether the email was on the list already or not, the answer is built from what was sent and the browser is
+ * given the same cookie, so nobody can test an address. Only a browser that sent this email before is told it's
+ * already on the list, and that comes from its own cookie.
  */
 export async function joinWaitlist(_previous: WaitlistState, form: FormData): Promise<WaitlistState> {
   const checked = checkSignup(Object.fromEntries(FIELDS.map((name) => [name, form.get(name) ?? undefined])));
@@ -53,24 +54,24 @@ export async function joinWaitlist(_previous: WaitlistState, form: FormData): Pr
     const limit = await checkRateLimit(db, { ...LANDING_LIMIT, clientKey });
     if (!limit.allowed) return { status: "limited", message: limitedMessage(limit.retryAfterSeconds) };
 
-    const result = await saveSignup(db, data, emailKey(data.email, secret));
+    const key = emailKey(data.email, secret);
+    const result = await saveSignup(db, data, key);
     if (result.status === "full") {
       console.error("Landing demo: the waitlist table is full, so sign-ups are refused until the nightly purge.");
       return { status: "closed" };
     }
+    // Saved or already there, the answer and the cookie are the same. Read the cookie before setting it.
+    const token = signupCookie(key, secret);
     const jar = await cookies();
-    if (result.status === "saved") {
-      jar.set(SIGNUP_COOKIE, result.id, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/landing",
-        maxAge: SIGNUP_COOKIE_MAX_AGE,
-      });
-      return { status: "saved", receipt: result.receipt, again: false };
-    }
-    if (jar.get(SIGNUP_COOKIE)?.value === result.id) return { status: "saved", receipt: result.receipt, again: true };
-    return { status: "saved", receipt: sent, again: false };
+    const again = jar.get(SIGNUP_COOKIE)?.value === token;
+    jar.set(SIGNUP_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/landing",
+      maxAge: SIGNUP_COOKIE_MAX_AGE,
+    });
+    return { status: "saved", receipt: sent, again };
   } catch (error) {
     unstable_rethrow(error);
     // The class name only: a failed query's message carries the sign-up's values.
