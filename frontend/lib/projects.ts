@@ -60,13 +60,29 @@ export const PROJECTS: Project[] = [
     slug: "invoices",
     title: "Invoices to Excel",
     group: "main",
-    status: "hidden",
+    status: "live",
     summary: "Upload the PDFs, download one spreadsheet.",
     tech: ["Python", "PDF parsing", "Excel"],
     actionLabel: "Try the converter",
     demoHref: "/invoices/demo",
     problem: "We retype supplier invoices into Excel every week.",
+    screenshot: "/media/invoices/results.png",
     codePath: "backend/app/invoices",
+    overview: {
+      problem:
+        "A small shop gets PDF invoices from the same few suppliers every week, and someone retypes each one into a spreadsheet. It's slow, dull and easy to get wrong.",
+      built:
+        "A converter that reads each supplier's invoice layout with fixed rules, checks that every invoice's lines and totals add up, and builds one formatted Excel file. Invoices from other suppliers still give up their number, date and total.",
+      features: [
+        "Reads three suppliers' invoice layouts in full, including invoices that run onto a second page",
+        "Checks each invoice's lines, tax and fees against its printed total, and flags the ones that don't add up",
+        "Reads US and European number and date formats",
+        "Pulls the number, date and total from other suppliers' invoices, and says plainly what it couldn't read",
+        "One Excel file with an invoices sheet, a line-items sheet and live totals by currency",
+        "Uploads are read in memory and never stored",
+      ],
+      tech: ["Python", "FastAPI", "pdfplumber", "XlsxWriter", "Next.js", "TypeScript", "pytest", "Playwright"],
+    },
   },
   {
     slug: "booking",

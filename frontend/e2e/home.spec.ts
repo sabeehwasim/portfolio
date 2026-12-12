@@ -54,10 +54,36 @@ test("the first hero window fits at 360px and 1280px", async ({ page }) => {
   }
 });
 
-test("pictures load straight from their files on / and /dashboard", async ({ page }) => {
+test("the home page shows the invoices project", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const problems = page.locator("section", {
+    has: page.getByRole("heading", { name: "Everyday problems, working fixes" }),
+  });
+  await expect(problems.getByRole("link", { name: "Invoices to Excel", exact: true })).toHaveAttribute(
+    "href",
+    "/invoices",
+  );
+  await expect(problems.getByRole("link", { name: "Try the converter" })).toHaveAttribute("href", "/invoices/demo");
+  // Local and CI builds show hidden projects too (SHOW_HIDDEN_PROJECTS=1), each tagged; a live one has no tag.
+  const row = problems.getByRole("listitem").filter({ hasText: "Invoices to Excel" });
+  await expect(row.getByText("Not public yet")).toHaveCount(0);
+
+  // The second hero window, beside the dashboard's, on wide screens.
+  const second = page.getByRole("link", { name: /Screenshot of Invoices to Excel/ });
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAttribute("href", "/invoices/demo");
+  const box = await second.boundingBox();
+  expect(box, "the second hero window").not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test("pictures load straight from their files on /, /dashboard and /invoices", async ({ page }) => {
   // The site deploys as a Vercel service, which has no image optimiser: a /_next/image
   // address works on a local build but is a 404 once deployed.
-  for (const path of ["/", "/dashboard"]) {
+  for (const path of ["/", "/dashboard", "/invoices"]) {
     await page.goto(path);
     const pictures = await page.locator("img").all();
     expect(pictures.length, `pictures on ${path}`).toBeGreaterThan(0);
@@ -87,6 +113,16 @@ test("the dashboard page has its own share image", async ({ page, request }) => 
   const content = await page.locator('meta[property="og:image"]').getAttribute("content");
   const image = new URL(content ?? "", page.url());
   expect(image.pathname).toMatch(/^\/dashboard\/opengraph-image/);
+  const response = await request.get(image.pathname + image.search);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toMatch(/^image\/png/);
+});
+
+test("the invoices page has its own share image", async ({ page, request }) => {
+  await page.goto("/invoices");
+  const content = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const image = new URL(content ?? "", page.url());
+  expect(image.pathname).toMatch(/^\/invoices\/opengraph-image/);
   const response = await request.get(image.pathname + image.search);
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\/png/);

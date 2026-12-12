@@ -65,8 +65,11 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard live with its write-up and keeps the rest hidden until their milestones ship", () => {
-    expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual(["dashboard"]);
+  it("makes the dashboard and the invoice converter live and keeps the rest hidden until their milestones ship", () => {
+    expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual(["dashboard", "invoices"]);
+  });
+
+  it("gives the dashboard its screenshot and write-up", () => {
     const dashboard = PROJECTS.find((p) => p.slug === "dashboard")!;
     expect(dashboard.screenshot).toBe("/media/dashboard/today.png");
     expect(existsSync(join("public", dashboard.screenshot!))).toBe(true);
@@ -85,6 +88,36 @@ describe("the project registry", () => {
       "Drizzle ORM",
       "Tailwind CSS",
       "Vitest",
+      "Playwright",
+    ]);
+  });
+
+  it("gives the invoice converter its screenshot and write-up", () => {
+    const invoices = PROJECTS.find((p) => p.slug === "invoices")!;
+    expect(invoices.screenshot).toBe("/media/invoices/results.png");
+    expect(existsSync(join("public", invoices.screenshot!))).toBe(true);
+    expect(invoices.overview?.problem).toBe(
+      "A small shop gets PDF invoices from the same few suppliers every week, and someone retypes each one into a spreadsheet. It's slow, dull and easy to get wrong.",
+    );
+    expect(invoices.overview?.built).toBe(
+      "A converter that reads each supplier's invoice layout with fixed rules, checks that every invoice's lines and totals add up, and builds one formatted Excel file. Invoices from other suppliers still give up their number, date and total.",
+    );
+    expect(invoices.overview?.features).toEqual([
+      "Reads three suppliers' invoice layouts in full, including invoices that run onto a second page",
+      "Checks each invoice's lines, tax and fees against its printed total, and flags the ones that don't add up",
+      "Reads US and European number and date formats",
+      "Pulls the number, date and total from other suppliers' invoices, and says plainly what it couldn't read",
+      "One Excel file with an invoices sheet, a line-items sheet and live totals by currency",
+      "Uploads are read in memory and never stored",
+    ]);
+    expect(invoices.overview?.tech).toEqual([
+      "Python",
+      "FastAPI",
+      "pdfplumber",
+      "XlsxWriter",
+      "Next.js",
+      "TypeScript",
+      "pytest",
       "Playwright",
     ]);
   });
