@@ -33,9 +33,14 @@ _DAY_MONTH_YEAR = re.compile(r"(\d{1,2}) ([A-Za-z]+)\.? (\d{4})")
 _MONTH_DAY_YEAR = re.compile(r"([A-Za-z]+)\.? (\d{1,2}),? (\d{4})")
 _DOTTED = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
 _SLASHED = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
-# A figure with exactly two decimals after its last mark, standing alone (not part of a date or a longer number): that
-# mark is how the document writes decimals. Thousands before it may be grouped with the other mark.
-_DECIMAL_EVIDENCE = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,]\d{3})*([.,])\d{2}(?!\d|[.,]\d)")
+# A figure with exactly two decimals after its last mark, standing alone: that mark is how the document writes
+# decimals. Thousands before it may be grouped with the other mark, or not grouped at all (1234.50). A figure inside a
+# date or a longer number, followed by a mark (the short date 03.04.) or naming a time of day (10.30 Uhr, 9.45 am)
+# isn't an amount, so it doesn't count.
+_DECIMAL_EVIDENCE = re.compile(
+    r"(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+|\d+)([.,])\d{2}(?![\d.,])(?!\s?(?:Uhr|h|am|pm|a\.m\.|p\.m\.)(?!\w))",
+    re.IGNORECASE,
+)
 _SHORT_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 

@@ -82,6 +82,10 @@ def test_a_lone_three_decimal_number_follows_the_invoice_decimal_style(text, mar
     (["Summe 1.234,50 €", "Versand 4,90 €"], ","),
     (["Datum 31.12.2026", "Menge 1.375"], None),
     (["Total 12.50", "Gesamt 7,50"], None),
+    (["Total 1234.50", "Net 2500.00"], "."),
+    (["Summe 1234,50 €"], ","),
+    (["Lieferdatum 03.04.", "Anlieferung 10.30 Uhr", "Gesamt 1.375 €"], None),
+    (["Delivery 9.45 am", "Total 1,375"], None),
 ])
 def test_the_decimal_mark_comes_from_the_invoice_other_amounts(texts, mark):
     assert numbers.decimal_mark_of(texts) == mark

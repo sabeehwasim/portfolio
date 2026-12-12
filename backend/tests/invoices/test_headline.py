@@ -157,6 +157,7 @@ def test_only_the_first_two_pages_are_searched():
     (["Subtotal: $12.50", "Total: $1.375"], D("1.375")),
     (["Zwischensumme: 12,50 €", "Total: €1.375"], D("1375")),
     (["Total: $1.375"], D("1375")),
+    (["Lieferdatum 03.04.", "Anlieferung 10.30 Uhr", "Total: 1.375 €"], D("1375")),
 ])
 def test_a_lone_three_decimal_total_follows_the_invoice_decimal_style(lines, total):
     assert headline_fields(lines).total == total
