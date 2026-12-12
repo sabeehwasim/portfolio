@@ -9,6 +9,12 @@ export const SALES_WINDOW_MS = 14 * 86_400_000;
 
 type StockLevel = { stock: number; reorderPoint: number };
 
+/** The most stock a product can hold, as edits and imports allow. */
+export const MAX_STOCK = 100_000;
+
+/** The most units one restock adds. */
+export const MAX_RESTOCK = 10_000;
+
 /** Days of stock left at the last 14 days' pace, or null when nothing sold and there is no pace. */
 export function daysOfCover(stock: number, unitsSold14: number): number | null {
   return unitsSold14 === 0 ? null : (stock * 14) / unitsSold14;
@@ -36,9 +42,12 @@ export function soonestToSellOut(a: Cover, b: Cover): number {
   return group(a) - group(b) || (a.daysOfCover ?? 0) - (b.daysOfCover ?? 0) || a.id - b.id;
 }
 
-/** Restock's default: enough to reach twice the reorder point, and at least 1 unit. */
+/**
+ * Restock's default: enough to reach twice the reorder point, but no more than one restock adds or than stock can
+ * still take, and at least 1 unit.
+ */
 export function restockDefault({ stock, reorderPoint }: StockLevel): number {
-  return Math.max(1, 2 * reorderPoint - stock);
+  return Math.max(1, Math.min(2 * reorderPoint - stock, MAX_RESTOCK, MAX_STOCK - stock));
 }
 
 /** The change as a whole percent, or null when there was nothing before to compare with. */

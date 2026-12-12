@@ -43,6 +43,12 @@ describe("stock maths", () => {
     expect(restockDefault({ stock: 3, reorderPoint: 10 })).toBe(17);
     expect(restockDefault({ stock: 25, reorderPoint: 10 })).toBe(1);
   });
+
+  it("never suggests more than one restock may add, or more than stock can hold", () => {
+    expect(restockDefault({ stock: 0, reorderPoint: 50_000 })).toBe(10_000);
+    expect(restockDefault({ stock: 99_995, reorderPoint: 100_000 })).toBe(5);
+    expect(restockDefault({ stock: 100_000, reorderPoint: 100_000 })).toBe(1);
+  });
 });
 
 describe("sales maths", () => {

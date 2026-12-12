@@ -92,8 +92,15 @@ export async function restockAction(_previous: ActionResult | null, form: FormDa
   return changeCopy(async (db, sandboxId) => {
     const product = await restockProduct(db, sandboxId, productId, units);
     if (!product) return { status: "invalid", message: "That product isn't in your demo copy." };
+    if (product.status === "full") return { status: "invalid", message: roomLeft(product.room) };
     return { status: "ok", message: `${product.name}, ${product.variant} restocked to ${product.stock}` };
   });
+}
+
+/** Why a restock that would take stock past 100,000 was refused, with the units that still fit. */
+function roomLeft(room: number): string {
+  if (room === 0) return "Stock is already at 100,000, the most it can be.";
+  return `Enter at most ${room.toLocaleString("en-US")} ${room === 1 ? "unit" : "units"}: stock can't go past 100,000.`;
 }
 
 /** Sets one product's stock or reorder point, from the inventory table. */

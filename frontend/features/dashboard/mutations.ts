@@ -1,8 +1,9 @@
-import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { orders, products } from "@/db/schema";
 import type { OrderStatus } from "@/db/schema/dashboard";
 import { changeCount, type FieldChange, type ImportPreview } from "./csv/import";
+import { MAX_STOCK } from "./metrics";
 
 /**
  * Sets one order's status in one copy and returns its number, or null when the copy has no such order.
@@ -51,19 +52,30 @@ export async function setOrdersStatus(
   return found;
 }
 
-/** Adds units to one product's stock in one copy. Null when the copy has no such product. */
+export type RestockResult =
+  | { status: "restocked"; name: string; variant: string; stock: number }
+  | { status: "full"; room: number };
+
+/**
+ * Adds units to one product's stock in one copy, as long as stock stays within the 100,000 that edits and imports
+ * allow; otherwise nothing changes and the result says how many units still fit. Null when the copy has no such
+ * product.
+ */
 export async function restockProduct(
   db: Db,
   sandboxId: string,
   productId: number,
   units: number,
-): Promise<{ name: string; variant: string; stock: number } | null> {
-  const [product] = await db
+): Promise<RestockResult | null> {
+  const product = and(eq(products.sandboxId, sandboxId), eq(products.id, productId));
+  const [restocked] = await db
     .update(products)
     .set({ stock: sql`${products.stock} + ${units}` })
-    .where(and(eq(products.sandboxId, sandboxId), eq(products.id, productId)))
+    .where(and(product, lte(products.stock, MAX_STOCK - units)))
     .returning({ name: products.name, variant: products.variant, stock: products.stock });
-  return product ?? null;
+  if (restocked) return { status: "restocked", ...restocked };
+  const [current] = await db.select({ stock: products.stock }).from(products).where(product);
+  return current ? { status: "full", room: Math.max(0, MAX_STOCK - current.stock) } : null;
 }
 
 /** Sets one product's stock or reorder point in one copy. Null when the copy has no such product. */

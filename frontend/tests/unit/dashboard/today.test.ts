@@ -146,11 +146,27 @@ describe("Today", () => {
     const product = (await getToday(db, a, NOW)).low.rows[0];
 
     expect(await restockProduct(db, a, product.id, 10)).toEqual({
+      status: "restocked",
       name: product.name,
       variant: product.variant,
       stock: product.stock + 10,
     });
     expect((await stockById(db, b)).get(product.id)).toBe(product.stock);
     expect(await restockProduct(db, a, 99_999, 5)).toBeNull();
+  });
+
+  it("a restock can't take stock past 100,000", async () => {
+    const id = await createSandbox(db, NOW);
+    const product = (await getToday(db, id, NOW)).low.rows[0];
+    await db.update(products).set({ stock: 99_990 }).where(and(eq(products.sandboxId, id), eq(products.id, product.id)));
+
+    expect(await restockProduct(db, id, product.id, 11)).toEqual({ status: "full", room: 10 });
+    expect((await stockById(db, id)).get(product.id)).toBe(99_990);
+    expect(await restockProduct(db, id, product.id, 10)).toEqual({
+      status: "restocked",
+      name: product.name,
+      variant: product.variant,
+      stock: 100_000,
+    });
   });
 });
