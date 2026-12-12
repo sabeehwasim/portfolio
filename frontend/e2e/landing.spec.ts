@@ -90,9 +90,13 @@ test("another browser with an email already on the list isn't told so", async ({
 });
 
 test("reduced motion shows the peak at once", async ({ page }) => {
+  // The page's clock stands still, so the first rise never moves: only skipping it can show the peak. (A deadline
+  // after load instead raced the page's start-up on a busy machine.)
+  await page.clock.install({ time: new Date("2026-12-12T08:00:00") });
+  await page.clock.pauseAt(new Date("2026-12-12T08:00:01"));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(PAGE);
-  await expect(page.getByText("Time to bake.", { exact: false })).toBeVisible({ timeout: 200 });
+  await expect(page.getByText("Time to bake.", { exact: false })).toBeVisible();
 });
 
 test("fits a 360 px screen", async ({ page }) => {
