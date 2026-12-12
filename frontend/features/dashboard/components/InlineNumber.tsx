@@ -1,6 +1,14 @@
 "use client";
 
-import { type KeyboardEvent, startTransition, useActionState, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  startTransition,
+  useActionState,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { updateProductAction } from "../actions";
 import type { ActionResult } from "../copies";
 import { useReport } from "./Feedback";
@@ -10,7 +18,8 @@ const LABELS = { stock: "Stock", reorderPoint: "Reorder point" } as const;
 /**
  * A product's stock or reorder point, with a button that turns it into a field. Enter (or "Set") saves it and
  * Escape (or "Cancel") leaves it as it was; either way focus goes back to the button. A refused change keeps the
- * field open with what was typed, and the reason is announced.
+ * field open with what was typed, and the reason is announced. The form is sent from its submit event rather than
+ * its action, because React empties an action form's fields once the action settles, refused or not.
  */
 export function InlineNumber({
   productId,
@@ -84,6 +93,12 @@ export function InlineNumber({
     );
   }
 
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => formAction(form));
+  };
+
   const cancelOnEscape = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -91,7 +106,7 @@ export function InlineNumber({
   };
 
   return (
-    <form action={formAction} onKeyDown={cancelOnEscape} className="inline-flex items-center gap-1.5">
+    <form onSubmit={submit} onKeyDown={cancelOnEscape} className="inline-flex items-center gap-1.5">
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="field" value={field} />
       <input

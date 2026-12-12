@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { FeedbackProvider, FeedbackRegion } from "@/features/dashboard/components/Feedback";
 import { InlineNumber } from "@/features/dashboard/components/InlineNumber";
 import type { ActionResult } from "@/features/dashboard/copies";
+import { BUSY_MESSAGE, EXPIRED_TITLE } from "@/features/dashboard/copy";
 
 const EDIT = "Edit stock for Gel Pen 0.5, Black";
 const FIELD = "Stock for Gel Pen 0.5, Black";
@@ -51,8 +52,28 @@ describe("a number edited in place", () => {
     expect(await screen.findByText("Stock for Gel Pen 0.5, Black set to 40")).toBeInTheDocument();
     expect(action).toHaveBeenCalledTimes(1);
     expect(Object.fromEntries(action.mock.calls[0][1])).toEqual({ productId: "15", field: "stock", value: "40" });
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    // The message is announced first; the field closes in the transition after it.
+    await waitFor(() => expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: EDIT })).toHaveFocus();
+  });
+
+  it.each([
+    { result: { status: "busy" } as const, shown: BUSY_MESSAGE },
+    { result: { status: "expired" } as const, shown: EXPIRED_TITLE },
+    { result: { status: "invalid", message: "That product isn't in your demo copy." } as const, shown: "That product isn't in your demo copy." },
+  ])("a refused inline edit keeps the typed number ($result.status)", async ({ result, shown }) => {
+    const user = userEvent.setup();
+    const { action, edit } = showNumber(result);
+
+    await user.click(edit);
+    const field = screen.getByRole("spinbutton", { name: FIELD });
+    await user.clear(field);
+    await user.type(field, "40{Enter}");
+
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(action).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set" })).toBeEnabled());
+    expect(screen.getByRole("spinbutton", { name: FIELD })).toHaveValue(40);
   });
 
   it("stays open with the number typed when the change is refused", async () => {

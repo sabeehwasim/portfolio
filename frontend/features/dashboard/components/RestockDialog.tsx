@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useRef, useState } from "react";
+import { type FormEvent, startTransition, useActionState, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { restockAction } from "../actions";
 import type { ActionResult } from "../copies";
@@ -13,7 +13,7 @@ type Product = { id: number; name: string; variant: string; stock: number; reord
 /**
  * "Restock", and the small form it opens for the units to add. The form starts afresh each time it opens, set
  * to enough units to bring stock to twice the reorder point. A refused change keeps the form open with the
- * reason; anything else closes it and is announced.
+ * reason and the number typed; anything else closes it and is announced.
  */
 export function RestockDialog({ product, className = "" }: { product: Product; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -58,8 +58,15 @@ function RestockForm({ product, titleId, onClose }: { product: Product; titleId:
   }, null);
   const error = result?.status === "invalid" ? result.message : null;
 
+  // Sent from the submit event: React empties an action form's fields once the action settles, refused or not.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => formAction(form));
+  };
+
   return (
-    <form action={formAction} className="p-5">
+    <form onSubmit={submit} className="p-5">
       <h2 id={titleId} className="text-[17px] font-bold text-balance">
         {`Restock ${product.name}, ${product.variant}`}
       </h2>
