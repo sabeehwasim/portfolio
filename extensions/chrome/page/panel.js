@@ -11,9 +11,12 @@
   const CLIPBOARD_REFUSED = "Chrome didn't let the page use the clipboard. Download a file instead.";
 
   // The host's own rules are all !important: for those, a shadow root's rules beat the page's, even `* { ... }`.
+  // `all` leaves direction alone, so it's set too: on a right-to-left page the panel would otherwise be mirrored.
   const CSS = `
     :host {
       all: initial !important;
+      direction: ltr !important;
+      unicode-bidi: isolate !important;
       display: block !important;
       position: fixed !important;
       top: 12px !important;
@@ -69,6 +72,7 @@
     .entry { display: block; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
     .entry:hover, .entry:focus-visible { background: #eef2f6; }
     .name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .name, h2, .preview th, .preview td { unicode-bidi: plaintext; }
     .entry .size { display: block; }
     .preview { max-height: 240px; overflow: auto; border: 1px solid #dce3ea; border-radius: 8px; }
     .preview table { border-collapse: collapse; font-size: 12px; line-height: 1.4; }
@@ -109,6 +113,7 @@
    * @property {HTMLElement} outline the box drawn around a table on the page
    * @property {Element | null} previous what had focus before the panel opened
    * @property {HTMLTableElement[]} tables
+   * @property {TableNaming[]} names the tables' names, numbered where two would be the same
    * @property {number} chosen the chosen table's index, or -1 on the list
    * @property {HTMLTableElement | null} outlined
    * @property {boolean} picking
@@ -273,6 +278,8 @@
     showOutline(null);
     state.chosen = -1;
     state.tables = TableExport.read.findTables(document);
+    const names = TableExport.read.nameTables(state.tables);
+    state.names = names;
 
     const lookAgain = h("button", { class: "secondary", type: "button" }, "Look again");
     lookAgain.addEventListener("click", () => {
@@ -280,7 +287,7 @@
       showList({ focus: "look-again" });
     });
     const entries = state.tables.map((table, i) => {
-      const data = TableExport.read.readTable(table, i + 1);
+      const data = TableExport.read.readTable(table, i + 1, names[i]);
       const entry = h("button", { class: "entry", type: "button" },
         h("span", { class: "name" }, data.name), h("span", { class: "size" }, size(data)));
       const point = () => {
@@ -360,7 +367,7 @@
     showOutline(null);
     setStatus("");
     state.chosen = index;
-    const data = TableExport.read.readTable(state.tables[index], index + 1);
+    const data = TableExport.read.readTable(state.tables[index], index + 1, state.names[index]);
 
     const back = h("button", { class: "secondary", type: "button" }, "Back to all tables");
     back.addEventListener("click", () => {
@@ -393,7 +400,7 @@
       setStatus("This table is no longer on the page.", true);
       return null;
     }
-    return TableExport.read.readTable(table, state.chosen + 1);
+    return TableExport.read.readTable(table, state.chosen + 1, state.names[state.chosen]);
   }
 
   /**
@@ -469,10 +476,12 @@
     shadow.addEventListener("keydown", (event) => {
       if (/** @type {KeyboardEvent} */ (event).key === "Escape") closePanel();
     });
+    // Keys pressed in the panel are the panel's: the page's own shortcuts, its Esc among them, don't see them.
+    for (const type of ["keydown", "keypress", "keyup"]) shadow.addEventListener(type, (event) => event.stopPropagation());
 
     state = {
-      host, shadow, body, status, outline, previous: document.activeElement, tables: [], chosen: -1, outlined: null,
-      picking: false, frame: 0,
+      host, shadow, body, status, outline, previous: document.activeElement, tables: [], names: [], chosen: -1,
+      outlined: null, picking: false, frame: 0,
     };
     document.documentElement.append(host);
     window.addEventListener("scroll", onViewportChange, true);

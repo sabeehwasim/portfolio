@@ -31,12 +31,18 @@
 
   /**
    * A sheet name Excel accepts: at most 31 characters, none of []:*?/\, no apostrophe at either end, not "History".
+   * Excel counts UTF-16 units, so an emoji counts as two; one is never cut in half.
    * @param {string} name
    * @returns {string}
    */
   function sheetName(name) {
     const tidy = (/** @type {string} */ text) => text.replace(/\s+/g, " ").trim().replace(/^'+|'+$/g, "").trim();
-    const clean = tidy(Array.from(tidy(name.replace(/[\u0000-\u001F[\]:*?/\\]/g, ""))).slice(0, 31).join(""));
+    let cut = "";
+    for (const character of tidy(name.replace(/[\u0000-\u001F[\]:*?/\\]/g, ""))) {
+      if (cut.length + character.length > 31) break;
+      cut += character;
+    }
+    const clean = tidy(cut);
     if (!clean) return "Table";
     return /^history$/i.test(clean) ? "History table" : clean;
   }

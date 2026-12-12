@@ -145,6 +145,52 @@ describe("the panel", () => {
     expect(document.getElementById("before")).toHaveFocus();
   });
 
+  it("keys pressed in the panel, Esc included, don't reach the page's own shortcuts", async () => {
+    const user = setupUser();
+    const heard: string[] = [];
+    const listening = new AbortController();
+    for (const type of ["keydown", "keypress", "keyup"]) {
+      window.addEventListener(type, (event) => heard.push(`${type} ${(event as KeyboardEvent).key}`),
+        { signal: listening.signal });
+    }
+    try {
+      open();
+      await user.keyboard("k{Escape>}");
+      expect(document.querySelector("[data-table-export]")).toBeNull();
+      expect(heard).toEqual([]);
+    } finally {
+      listening.abort();
+    }
+  });
+
+  it("two tables under one heading are listed and saved under numbered names", async () => {
+    document.body.insertAdjacentHTML("beforeend", `
+      <h2>Stock</h2>
+      <table><tr><th>Item</th><th>Count</th></tr><tr><td>Pen</td><td>40</td></tr></table>
+      <table><tr><th>Item</th><th>Count</th></tr><tr><td>Ink</td><td>12</td></tr></table>`);
+    // jsdom can't make object URLs or download; what the panel would save is recorded instead.
+    const { createObjectURL, revokeObjectURL } = URL;
+    Object.assign(URL, { createObjectURL: () => "blob:table", revokeObjectURL: () => {} });
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    try {
+      const user = setupUser();
+      const panel = open();
+      const names = panel.getAllByRole("button", { name: /rows ×/ }).map((entry) => entry.querySelector(".name")?.textContent);
+      expect(names).toEqual(["Prices", "Delivery", "Stock", "Stock (2)"]);
+      await user.click(panel.getByRole("button", { name: /^Stock \(2\)/ }));
+      expect(panel.getByRole("heading", { name: "Stock (2)" })).toBeInTheDocument();
+      await user.click(panel.getByRole("button", { name: "Download CSV" }));
+      expect(saved).toEqual(["stock-2.csv"]);
+      expect(panel.getByRole("status")).toHaveTextContent("Saved stock-2.csv");
+    } finally {
+      click.mockRestore();
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
+  });
+
   it("Back to all tables returns to the list with the table's entry focused", async () => {
     const user = setupUser();
     const panel = open();

@@ -147,5 +147,7 @@ describe("Excel files", () => {
   it.each([
     ["Wholesale prices, spring 2027", "Wholesale prices, spring 2027"], ["a/b\\c?d*e[f]g:h", "abcdefgh"],
     ["x".repeat(40), "x".repeat(31)], ["''", "Table"], ["History", "History table"], ["'Quoted'", "Quoted"],
+    // Excel counts UTF-16 units, and an emoji takes two; one is never cut in half.
+    [`${"x".repeat(30)}\u{1F600}`, "x".repeat(30)], ["\u{1F600}".repeat(16), "\u{1F600}".repeat(15)],
   ])("sheet name %s → %s", (name, expected) => expect(xlsx.sheetName(name)).toBe(expected));
 });

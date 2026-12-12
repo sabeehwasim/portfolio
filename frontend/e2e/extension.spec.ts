@@ -119,6 +119,18 @@ test("Esc closes the panel and gives focus back; the toolbar button again closes
   await expect(panel(page)).toHaveCount(0);
 });
 
+test("a right-to-left page doesn't mirror the panel", async ({ page, openPanel }) => {
+  await page.goto(SAMPLE);
+  await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+  await openPanel(page);
+  const heading = panel(page).getByRole("heading", { name: "Table Export" });
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate((el) => getComputedStyle(el).direction)).toBe("ltr");
+  const title = await heading.boundingBox();
+  const close = await panel(page).getByRole("button", { name: "Close Table Export" }).boundingBox();
+  expect(close!.x).toBeGreaterThan(title!.x);
+});
+
 test("a page's own styles don't reach the panel", async ({ page, openPanel }) => {
   await openSample(page, openPanel);
   const heading = panel(page).getByRole("heading", { name: "Table Export" });

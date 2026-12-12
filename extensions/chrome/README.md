@@ -5,7 +5,7 @@ A Chrome extension that copies any table on a web page into Excel, Google Sheets
 ## What it does
 
 Press the Table Export button in Chrome's toolbar on any page. A panel lists the page's tables by their caption or
-nearest heading, with their size. Hover one in the list to find it on the page, or pick it on the page itself. Then:
+nearest heading, with their size; two tables under one heading are "Prices" and "Prices (2)". Hover one in the list to find it on the page, or pick it on the page itself. Then:
 
 - **Copy for Excel or Sheets** puts the table on the clipboard as tab-separated text: paste it into a cell and it fills
   the grid.

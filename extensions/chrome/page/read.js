@@ -200,12 +200,35 @@
   }
 
   /**
+   * Names and file names for the tables found, in order. One another table already has gets a number, so two tables
+   * under one heading become "Prices" and "Prices (2)", saved as prices and prices-2.
+   * @param {HTMLTableElement[]} tables
+   * @returns {TableNaming[]}
+   */
+  function nameTables(tables) {
+    const names = new Set();
+    const files = new Set();
+    return tables.map((table, i) => {
+      const name = tableName(table, i + 1);
+      const file = fileName(name, i + 1);
+      let numberedName = name;
+      let numberedFile = file;
+      for (let n = 2; names.has(numberedName.toLowerCase()); n++) numberedName = `${name} (${n})`;
+      for (let n = 2; files.has(numberedFile); n++) numberedFile = `${file}-${n}`;
+      names.add(numberedName.toLowerCase());
+      files.add(numberedFile);
+      return { name: numberedName, fileName: numberedFile };
+    });
+  }
+
+  /**
    * A table as it will be exported.
    * @param {HTMLTableElement} table
    * @param {number} position 1-based, in the list of tables found
+   * @param {TableNaming} [naming] its name from nameTables; without one, it's named on its own
    * @returns {TableData}
    */
-  function readTable(table, position) {
+  function readTable(table, position, naming) {
     const { slots, columns, headerRows, truncated } = layout(table);
     /** @type {Map<Element, string>} */
     const texts = new Map();
@@ -218,8 +241,8 @@
       return text;
     };
     const rows = slots.map((row) => Array.from({ length: columns }, (_, x) => (row[x] ? textOf(row[x]) : "")));
-    const name = tableName(table, position);
-    return { name, fileName: fileName(name, position), rows, headerRows, columns, truncated };
+    const name = naming?.name ?? tableName(table, position);
+    return { name, fileName: naming?.fileName ?? fileName(name, position), rows, headerRows, columns, truncated };
   }
 
   /**
@@ -244,5 +267,5 @@
 
   globalThis.TableExport ??= /** @type {TableExportApi} */ ({});
   // Defined once per page: pressing the toolbar button again injects this file again.
-  TableExport.read ??= { LIMITS, findTables, readTable, tableName, fileName, cellText, isRendered };
+  TableExport.read ??= { LIMITS, findTables, readTable, tableName, fileName, nameTables, cellText, isRendered };
 })();

@@ -90,6 +90,26 @@ describe("naming tables", () => {
     document.body.innerHTML = `<table id="t"><caption>Delivery charges</caption>${square}</table>`;
     expect(read.readTable(table("t"), 2)).toMatchObject({ name: "Delivery charges", fileName: "delivery-charges" });
   });
+
+  it("numbers tables that would share a name or a file name, so each one can be told apart", () => {
+    document.body.innerHTML = `
+      <h2>Prices</h2>
+      <table id="a">${square}</table>
+      <table id="b">${square}</table>
+      <table id="c"><caption>prices</caption>${square}</table>
+      <table id="d"><caption>££</caption>${square}</table>
+      <table id="e"><caption>££</caption>${square}</table>`;
+    const tables = ["a", "b", "c", "d", "e"].map(table);
+    const names = read.nameTables(tables);
+    expect(names).toEqual([
+      { name: "Prices", fileName: "prices" },
+      { name: "Prices (2)", fileName: "prices-2" },
+      { name: "prices (3)", fileName: "prices-3" },
+      { name: "££", fileName: "table-4" },
+      { name: "££ (2)", fileName: "table-5" },
+    ]);
+    expect(read.readTable(tables[1], 2, names[1])).toMatchObject({ name: "Prices (2)", fileName: "prices-2" });
+  });
 });
 
 describe("reading a table", () => {

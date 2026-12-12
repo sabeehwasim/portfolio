@@ -22,12 +22,18 @@ interface ParsedNumber {
   format: string;
 }
 
+interface TableNaming {
+  name: string;
+  fileName: string;
+}
+
 interface TableExportRead {
   LIMITS: { tables: number; rows: number; columns: number; span: number };
   findTables(doc: Document): HTMLTableElement[];
-  readTable(table: HTMLTableElement, position: number): TableData;
+  readTable(table: HTMLTableElement, position: number, naming?: TableNaming): TableData;
   tableName(table: HTMLTableElement, position: number): string;
   fileName(name: string, position: number): string;
+  nameTables(tables: HTMLTableElement[]): TableNaming[];
   cellText(cell: Element): string;
   isRendered(el: Element): boolean;
 }
