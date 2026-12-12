@@ -8,6 +8,8 @@
   /* Spec value #5b6876 is 4.4:1 on the desk background; this passes WCAG AA (5.4:1). */
   --color-muted: #4e5a68;
   --color-action: #2346d6;
+  /* Failures only, such as a page that didn't load: 6.6:1 on surface, 5.8:1 on tint. */
+  --color-error: #b42318;
   --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
 
   /* Dotwell, the dashboard demo's store (look B). */

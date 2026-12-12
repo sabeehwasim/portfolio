@@ -3,8 +3,20 @@ import { SITE } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    // Demo pages hold per-visitor copies of sample data: nothing there is worth indexing.
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/demo", "/invoices/demo", "/landing/demo", "/tasks/demo"] },
+    // Demo pages are one visitor's working copy, of sample data or a tool's run: nothing there is worth indexing.
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: [
+        "/api/",
+        "/dashboard/demo",
+        "/invoices/demo",
+        "/landing/demo",
+        "/tasks/demo",
+        "/scraper/demo",
+        "/forms/demo",
+      ],
+    },
     sitemap: `${SITE.url}/sitemap.xml`,
   };
 }

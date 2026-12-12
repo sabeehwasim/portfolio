@@ -28,8 +28,29 @@ export const pythonServer = {
   env: { DATABASE_URL: "memory://", SESSION_SECRET: "e2e-only-secret" },
 };
 
-/** Both halves of the site, as the e2e and capture runs start them when BASE_URL is unset. */
+/** Both halves of the site, as the capture runs start them: the scraper collects from the real shop. */
 export const localServers = [localServer, pythonServer];
+
+const PRACTICE_SHOP = "http://127.0.0.1:8200/";
+
+/** A small copy of the shop (backend/tests/scraper/practice_site.py), so the e2e tests never call the real one. */
+const practiceServer = {
+  command: "uv run --extra dev uvicorn tests.scraper.practice_site:app --host 127.0.0.1 --port 8200",
+  cwd: "../backend",
+  url: `${PRACTICE_SHOP}index.html`,
+  reuseExistingServer: false,
+  timeout: 120_000,
+};
+
+/**
+ * What the e2e tests start when BASE_URL is unset: the site with hidden projects shown, as CI builds it, and the
+ * Python service with its scraper pointed at the practice copy.
+ */
+const e2eServers = [
+  { ...localServer, env: { ...localServer.env, SHOW_HIDDEN_PROJECTS: "1" } },
+  { ...pythonServer, env: { ...pythonServer.env, SCRAPER_SITE: PRACTICE_SHOP } },
+  practiceServer,
+];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -43,5 +64,5 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: baseURL ? undefined : localServers,
+  webServer: baseURL ? undefined : e2eServers,
 });
