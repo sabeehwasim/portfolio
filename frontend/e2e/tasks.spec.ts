@@ -30,6 +30,13 @@ const titles = (page: Page, name: string) => page.getByRole("list", { name }).lo
 const card = (page: Page, title: string) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: title, exact: true }) });
 const liveRegion = (page: Page) => page.locator('[id^="DndLiveRegion"]');
 
+/**
+ * Waits until the page's timers due within `ms` have run: a timer set later with the same delay runs after them.
+ * The drag library starts and stops listening on timers of its own; a person is never that quick, but a test is.
+ */
+const pageTimers = (page: Page, ms: number) =>
+  page.evaluate((delay) => new Promise<void>((resolve) => setTimeout(resolve, delay)), ms);
+
 /** Presses on an element's centre and moves to a point in ten steps, as a hand would, then lets go. */
 async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
   const box = await from.boundingBox();
@@ -38,6 +45,8 @@ async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 10 });
   await page.mouse.up();
+  // For 50 ms after a drop, every click is swallowed, so letting go never also clicks what's underneath.
+  await pageTimers(page, 50);
 }
 
 /** The centre of a column's "Add a card" button, just under its last card. */
@@ -72,6 +81,8 @@ test("move a card with the keyboard", async ({ page }) => {
   await page.getByRole("button", { name: `Move ${SIZE_CHART}` }).focus();
   await page.keyboard.press("Space");
   await expect(liveRegion(page)).toHaveText(`Picked up ${SIZE_CHART}. It's in To do, position 4 of 4.`);
+  // The arrow keys are listened for from the next timer tick after the pick-up.
+  await pageTimers(page, 0);
   await page.keyboard.press("ArrowRight");
   await expect(liveRegion(page)).toHaveText(/^Over Doing, position \d of 3\.$/);
   await page.keyboard.press("Space");
