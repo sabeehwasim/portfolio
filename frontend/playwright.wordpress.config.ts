@@ -43,7 +43,9 @@ export default defineConfig({
     { name: "capture", testMatch: /\.capture\.ts$/ },
   ],
   webServer: {
-    command: `node node_modules/@wp-playground/cli/cli.js server --port 9400 --php 7.4 --login --mount-dir "${PLUGIN}" /wordpress/wp-content/plugins/sw-opening-hours --blueprint "${BLUEPRINT}"`,
+    // Started again, up to three times, if it stops before it's ready: a first start downloads WordPress (CI keeps
+    // the download between runs, in ~/.wordpress-playground), and a download can fail.
+    command: `node scripts/start-until-ready.mjs "WordPress is running" 3 -- node node_modules/@wp-playground/cli/cli.js server --port 9400 --php 7.4 --login --mount-dir "${PLUGIN}" /wordpress/wp-content/plugins/sw-opening-hours --blueprint "${BLUEPRINT}"`,
     // Not a URL check: --login answers a request without its cookie with a redirect that sets it, and Playwright's
     // check follows redirects without keeping cookies, round and round. The server says when it's ready.
     wait: { stdout: /Ready! WordPress is running/, stderr: /Ready! WordPress is running/ },

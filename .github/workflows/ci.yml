@@ -45,6 +45,15 @@ jobs:
       - run: uv sync --extra dev --locked
         working-directory: backend
       - run: npm run test:e2e
+      # Playground's command-line server keeps the WordPress it downloads in ~/.wordpress-playground. That's kept
+      # between runs under the latest release's number, so a run downloads WordPress only after a new release.
+      - name: Find the latest WordPress release
+        id: wordpress
+        run: echo "version=$(curl -fsS https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.wordpress-playground/*.zip
+          key: wordpress-playground-${{ steps.wordpress.outputs.version }}
       # The WordPress plugin's browser tests, against a local WordPress from Playground's command-line server.
       - run: npm run test:e2e:wordpress
       - uses: actions/upload-artifact@v7
