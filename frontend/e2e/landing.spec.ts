@@ -69,7 +69,7 @@ test("a second sign-up with the same email in the same browser is already on the
   await join(page);
   await expect(page.getByRole("heading", { name: "You're on the list, Maya." })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign up someone else" }).click();
+  await page.getByRole("link", { name: "Sign up someone else" }).click();
   await fillIn(page, email);
   await join(page);
   await expect(page.getByRole("heading", { name: "You're already on the list, Maya." })).toBeVisible();
@@ -109,10 +109,27 @@ test("fits a 360 px screen", async ({ page }) => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the form posts without JavaScript", async ({ page }) => {
+  test("the form posts, keeps what was typed when it's refused, and starts over", async ({ page }) => {
     await page.goto(PAGE);
-    await fillIn(page, freshEmail());
+    // The browser's own email check lets this through; the server's doesn't.
+    await fillIn(page, "maya@example");
+    await page.getByLabel("Anything you'd like it to do?").fill("Peak alerts");
+    await join(page);
+    await expect(page.getByText("Enter an email address like name@example.com.")).toBeVisible();
+    // The answer comes from the form's own address, so the start-over link below is a different page.
+    await expect(page).toHaveURL(/\/landing\/demo\?sent#waitlist$/);
+    await expect(page.getByLabel("First name")).toHaveValue("Maya");
+    await expect(page.getByLabel("Email")).toHaveValue("maya@example");
+    await expect(page.getByLabel("Your jar")).toHaveValue("wide");
+    await expect(page.getByRole("radio", { name: "Every week" })).toBeChecked();
+    await expect(page.getByLabel("Anything you'd like it to do?")).toHaveValue("Peak alerts");
+    await expect(page.getByText("289 characters left")).toBeVisible();
+
+    await page.getByLabel("Email").fill(freshEmail());
     await join(page);
     await expect(page.getByRole("heading", { name: "You're on the list, Maya." })).toBeVisible();
+    await page.getByRole("link", { name: "Sign up someone else" }).click();
+    await expect(page).toHaveURL(/\/landing\/demo#waitlist$/);
+    await expect(page.getByLabel("First name")).toHaveValue("");
   });
 });

@@ -13,6 +13,7 @@ const SAVED: WaitlistState = {
   receipt: { firstName: "Maya", emailMasked: "m•••@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" },
 };
 const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted within a day.";
+const SENT = { firstName: "Maya", email: "maya@example.com", jar: "wide", bakes: "weekly", note: "Peak alerts" };
 
 async function fillIn(user: UserEvent) {
   await user.type(screen.getByLabelText("First name"), "Maya");
@@ -84,13 +85,17 @@ describe("the waitlist form", () => {
   it.each<[string, WaitlistState, string]>([
     [
       "the hourly limit",
-      { status: "limited", message: "That's a lot of sign-ups from your network. Try again in 12 minutes." },
+      { status: "limited", message: "That's a lot of sign-ups from your network. Try again in 12 minutes.", values: SENT },
       "That's a lot of sign-ups from your network. Try again in 12 minutes.",
     ],
-    ["a closed waitlist", { status: "closed" }, "The waitlist isn't taking sign-ups right now. Try again later."],
+    [
+      "a closed waitlist",
+      { status: "closed", values: SENT },
+      "The waitlist isn't taking sign-ups right now. Try again later.",
+    ],
     [
       "the server's own check",
-      { status: "invalid", errors: { email: "Enter an email address like name@example.com." } },
+      { status: "invalid", errors: { email: "Enter an email address like name@example.com." }, values: SENT },
       "Enter an email address like name@example.com.",
     ],
   ])("keeps what was typed when the server refuses: %s", async (_, answer, message) => {
@@ -130,7 +135,10 @@ describe("the waitlist form", () => {
     render(<WaitlistForm />);
     await fillIn(user);
     await submit(user);
-    await user.click(await screen.findByRole("button", { name: "Sign up someone else" }));
+    // A link, so it works before the page's JavaScript runs too: it loads the form afresh.
+    const again = await screen.findByRole("link", { name: "Sign up someone else" });
+    expect(again).toHaveAttribute("href", "/landing/demo#waitlist");
+    await user.click(again);
     expect(screen.getByLabelText("First name")).toHaveValue("");
     expect(screen.getByLabelText("First name")).toHaveFocus();
   });

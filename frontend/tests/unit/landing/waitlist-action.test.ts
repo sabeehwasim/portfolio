@@ -131,8 +131,19 @@ describe("joining the waitlist", () => {
     expect(await joinWaitlist(IDLE, form(noEmail))).toEqual({
       status: "invalid",
       errors: { email: "Enter your email address." },
+      values: { ...MAYA, email: "" },
     });
     expect(await db.select().from(rateLimits)).toHaveLength(0);
+  });
+
+  it("a refusal hands back what was sent, as far as the form can show it", async () => {
+    const data = form({ ...MAYA, firstName: `  ${"M".repeat(70)}`, jar: "toString", bakes: "yearly" });
+    data.set("note", new File(["Peak alerts"], "note.txt"));
+    expect(await joinWaitlist(IDLE, data)).toEqual({
+      status: "invalid",
+      errors: expect.any(Object),
+      values: { firstName: `  ${"M".repeat(58)}`, email: "maya@example.com", jar: "", bakes: "", note: "" },
+    });
   });
 
   it("the eleventh sign-up from one network in an hour is turned away", async () => {
@@ -141,7 +152,11 @@ describe("joining the waitlist", () => {
       expect((await joinWaitlist(IDLE, form({ ...MAYA, email: `maya${n}@example.com` }))).status).toBe("saved");
     }
     const eleventh = await joinWaitlist(IDLE, form({ ...MAYA, email: "maya11@example.com" }));
-    expect(eleventh).toEqual({ status: "limited", message: expect.any(String) });
+    expect(eleventh).toEqual({
+      status: "limited",
+      message: expect.any(String),
+      values: { ...MAYA, email: "maya11@example.com" },
+    });
     expect((eleventh as { message: string }).message).toMatch(
       /^That's a lot of sign-ups from your network\. Try again in \d+ minutes?\.$/,
     );
@@ -172,7 +187,7 @@ describe("joining the waitlist", () => {
   ])("the waitlist is closed %s", async (_, breakIt) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await breakIt();
-    expect(await joinWaitlist(IDLE, form(MAYA))).toEqual({ status: "closed" });
+    expect(await joinWaitlist(IDLE, form(MAYA))).toEqual({ status: "closed", values: MAYA });
   });
 
   it("a database failure is logged once, without the visitor's details", async () => {

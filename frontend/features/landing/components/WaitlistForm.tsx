@@ -4,6 +4,7 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
   startTransition,
   useActionState,
@@ -13,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
-import { type WaitlistState, joinWaitlist } from "../actions";
+import { type SentValues, type WaitlistState, joinWaitlist } from "../actions";
 import {
   BAKES,
   type FieldErrors,
@@ -30,6 +31,12 @@ const DEMO_LINE = "This is a demo: no email is sent, and sign-ups are deleted wi
 const CLOSED = "The waitlist isn't taking sign-ups right now. Try again later.";
 const FIELD_ORDER: FieldName[] = ["firstName", "email", "jar", "bakes", "note"];
 const IDLE: WaitlistState = { status: "idle" };
+const NOTHING_SENT: SentValues = { firstName: "", email: "", jar: "", bakes: "", note: "" };
+
+// Without JavaScript the form posts to its own address, so the page that answers is never the one "Sign up someone
+// else" links to: a link differing only after the # would just scroll the answer instead of loading a fresh form.
+const FRESH_FORM = "/landing/demo#waitlist";
+const POSTED_FORM = "/landing/demo?sent#waitlist";
 
 // A white field with a border that keeps 3.9:1 against it; an error thickens the border without moving anything.
 const CONTROL =
@@ -70,10 +77,13 @@ export function WaitlistForm() {
 }
 
 function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void }) {
-  const [state, formAction, pending] = useActionState(joinWaitlist, IDLE);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [state, formAction, pending] = useActionState(joinWaitlist, IDLE, POSTED_FORM);
+  // A refusal drawn on the server (the form posted before JavaScript ran, or without it) arrives as the first state:
+  // its errors and the visitor's entries go straight into the form.
+  const [errors, setErrors] = useState<FieldErrors>(() => (state.status === "invalid" ? state.errors : {}));
   const [answered, setAnswered] = useState(state);
-  const [noteLength, setNoteLength] = useState(0);
+  const values = "values" in state ? state.values : NOTHING_SENT;
+  const [noteLength, setNoteLength] = useState(values.note.length);
   const edited = useRef(new Set<FieldName>());
   const formRef = useRef<HTMLFormElement>(null);
   const hydrated = useHydrated();
@@ -150,6 +160,7 @@ function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void
           name="firstName"
           type="text"
           autoComplete="given-name"
+          defaultValue={values.firstName}
           required
           maxLength={SIGNUP_LIMITS.firstName}
           aria-invalid={errors.firstName ? true : undefined}
@@ -171,6 +182,7 @@ function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void
           type="email"
           autoComplete="email"
           spellCheck={false}
+          defaultValue={values.email}
           required
           maxLength={SIGNUP_LIMITS.email}
           aria-invalid={errors.email ? true : undefined}
@@ -191,7 +203,7 @@ function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void
             id="waitlist-jar"
             name="jar"
             required
-            defaultValue=""
+            defaultValue={values.jar}
             aria-invalid={errors.jar ? true : undefined}
             aria-describedby={errorId("jar")}
             onChange={change}
@@ -227,6 +239,7 @@ function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void
                 type="radio"
                 name="bakes"
                 value={value}
+                defaultChecked={values.bakes === value}
                 required
                 onChange={change}
                 onBlur={leave}
@@ -253,6 +266,7 @@ function WaitlistRound({ fresh, onAgain }: { fresh: boolean; onAgain: () => void
           name="note"
           rows={3}
           maxLength={SIGNUP_LIMITS.note}
+          defaultValue={values.note}
           aria-invalid={errors.note ? true : undefined}
           aria-describedby={describedBy("waitlist-note-optional", "waitlist-note-count", errorId("note"))}
           onChange={change}
@@ -298,6 +312,13 @@ function Saved({ receipt, again, onAgain }: { receipt: SignupReceipt; again: boo
     heading.current?.focus();
   }, []);
 
+  // A plain click starts a fresh form in place; without JavaScript, or with a modified click, the link loads one.
+  function startOver(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onAgain();
+  }
+
   return (
     <div>
       <h3 ref={heading} tabIndex={-1} className="font-lv-display text-[28px] leading-tight text-balance">
@@ -310,13 +331,13 @@ function Saved({ receipt, again, onAgain }: { receipt: SignupReceipt; again: boo
         {receipt.note && <Row term="Your note">{receipt.note}</Row>}
       </dl>
       <p className="mt-5 text-[15px] text-lv-rye/75">{DEMO_LINE}</p>
-      <button
-        type="button"
-        onClick={onAgain}
-        className="mt-5 font-semibold text-lv-linen underline underline-offset-4 hover:decoration-2"
+      <a
+        href={FRESH_FORM}
+        onClick={startOver}
+        className="mt-5 inline-block font-semibold text-lv-linen underline underline-offset-4 hover:decoration-2"
       >
         Sign up someone else
-      </button>
+      </a>
     </div>
   );
 }
