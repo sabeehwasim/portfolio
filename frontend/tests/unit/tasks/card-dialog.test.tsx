@@ -56,6 +56,24 @@ describe("the card dialog", () => {
     expect(titlesIn("To do")).toContain("Fix the size chart link");
   });
 
+  it("won't save a due date whose year runs past four digits", async () => {
+    const { user, dialog } = await openCard("To do", "Fix the size chart link");
+    const due = within(dialog).getByLabelText("Due date");
+    expect(due).toHaveAttribute("max", "9999-12-31");
+    fireEvent.change(due, { target: { value: "20266-12-12" } });
+    await user.click(within(dialog).getByRole("button", { name: "Save card" }));
+    expect(within(dialog).getByText("Enter a due date with a four-digit year.")).toBeInTheDocument();
+    expect(due).toHaveAttribute("aria-invalid", "true");
+    expect(due).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Edit card" })).toBeInTheDocument();
+
+    fireEvent.change(due, { target: { value: "2026-12-20" } });
+    expect(within(dialog).queryByText("Enter a due date with a four-digit year.")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save card" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(Object.values(stored().cards).find((c) => c.title === "Fix the size chart link")?.due).toBe("2026-12-20");
+  });
+
   it("the title stops at 120 characters", async () => {
     const { user, dialog } = await openCard("To do", "Fix the size chart link");
     const title = within(dialog).getByLabelText("Title");

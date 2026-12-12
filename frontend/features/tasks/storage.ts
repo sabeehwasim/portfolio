@@ -9,13 +9,20 @@ export type LoadNotice = "unreadable" | "unsaved";
 const ID = z.string().min(1).max(100);
 const title = (max: number) => z.string().max(max).regex(/\S/);
 
+// A label, person or due date that can't be read is read as none: one bad field never costs the visitor the board.
 const CARD = z.object({
   id: ID,
   title: title(BOARD_LIMITS.title),
   notes: z.string().max(BOARD_LIMITS.notes),
-  label: z.enum(Object.keys(LABELS) as [LabelId, ...LabelId[]]).nullable(),
-  person: z.enum(Object.keys(PEOPLE) as [PersonId, ...PersonId[]]).nullable(),
-  due: z.iso.date().nullable(),
+  label: z
+    .enum(Object.keys(LABELS) as [LabelId, ...LabelId[]])
+    .nullable()
+    .catch(null),
+  person: z
+    .enum(Object.keys(PEOPLE) as [PersonId, ...PersonId[]])
+    .nullable()
+    .catch(null),
+  due: z.iso.date().nullable().catch(null),
 });
 
 const COLUMN = z.object({ id: ID, title: title(BOARD_LIMITS.columnTitle), cardIds: z.array(ID) });

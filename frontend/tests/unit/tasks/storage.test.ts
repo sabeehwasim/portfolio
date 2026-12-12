@@ -86,18 +86,37 @@ describe("saving the board in the browser", () => {
         columns: [...board.columns, ...Array.from({ length: 7 }, (_, i) => ({ id: `extra-${i}`, title: "More", cardIds: [] }))],
       })),
     ],
-    [
-      "a due date that isn't a date",
-      broken((board) => {
-        const id = board.columns[0].cardIds[0];
-        return { ...board, cards: { ...board.cards, [id]: { ...board.cards[id], due: "tomorrow" } } };
-      }),
-    ],
   ])("falls back to the sample board when the saved data is broken: %s", (_, raw) => {
     expect(parseBoard(raw)).toBeNull();
     expect(loadBoard(memoryStorage({ [STORAGE_KEY]: raw }), TODAY, counter())).toEqual({
       board: sample(),
       notice: "unreadable",
+    });
+  });
+
+  it("a due date, label or person that can't be read is dropped, and the rest of the board comes back", () => {
+    const board = sample();
+    const [first, second, third] = board.columns[0].cardIds;
+    const raw = JSON.stringify({
+      ...board,
+      cards: {
+        ...board.cards,
+        [first]: { ...board.cards[first], due: "20266-12-12" },
+        [second]: { ...board.cards[second], label: "toString", person: "nobody" },
+        [third]: { ...board.cards[third], due: "tomorrow" },
+      },
+    });
+    expect(loadBoard(memoryStorage({ [STORAGE_KEY]: raw }), TODAY, counter())).toEqual({
+      board: {
+        ...board,
+        cards: {
+          ...board.cards,
+          [first]: { ...board.cards[first], due: null },
+          [second]: { ...board.cards[second], label: null, person: null },
+          [third]: { ...board.cards[third], due: null },
+        },
+      },
+      notice: null,
     });
   });
 

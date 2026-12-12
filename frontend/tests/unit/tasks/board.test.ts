@@ -4,7 +4,9 @@ import {
   type Board,
   type Card,
   type Filters,
+  type LabelId,
   NO_FILTERS,
+  type PersonId,
   addCard,
   addColumn,
   cardMatches,
@@ -196,6 +198,19 @@ describe("the board", () => {
     expect(updateCard(board, sizeChart, { notes: "x".repeat(BOARD_LIMITS.notes + 1) })).toBe(board);
     expect(updateCard(board, sizeChart, { label: "shop" }, "nope")).toBe(board);
     expect(updateCard(board, "nope", { title: "Anything" })).toBe(board);
+  });
+
+  it("an edit a saved board couldn't hold changes nothing", () => {
+    const board = seed();
+    const sizeChart = cardId(board, SIZE_CHART);
+    // A date field lets the year run past four digits; a saved board keeps only real YYYY-MM-DD days.
+    for (const due of ["20266-12-12", "2026-02-30", "2026-1-5", "", "tomorrow"]) {
+      expect(updateCard(board, sizeChart, { title: "Kept?", due })).toBe(board);
+    }
+    expect(updateCard(board, sizeChart, { label: "toString" as LabelId })).toBe(board);
+    expect(updateCard(board, sizeChart, { person: "__proto__" as PersonId })).toBe(board);
+    expect(updateCard(board, sizeChart, { due: "9999-12-31" }).cards[sizeChart].due).toBe("9999-12-31");
+    expect(updateCard(board, sizeChart, { due: "0202-12-12" }).cards[sizeChart].due).toBe("0202-12-12");
   });
 
   it("deletes a card, and a column with its cards", () => {

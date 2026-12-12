@@ -3,6 +3,7 @@
  * returns a new board, or the very same board when nothing changed, so the page can skip saving and announcing it.
  * Dates are `YYYY-MM-DD` strings compared as strings; "today" always comes from the caller.
  */
+import { z } from "zod";
 
 export type LabelId = "shop" | "website" | "wholesale" | "marketing";
 export type PersonId = "maya" | "jonah" | "priya" | "leo";
@@ -190,9 +191,17 @@ export function addCard(board: Board, columnId: string, title: string, newId: ()
   };
 }
 
+const DUE_DATE = z.iso.date();
+
+/** A due date a saved board can hold: a real calendar day as `YYYY-MM-DD`, with a four-digit year. */
+export function isDueDate(value: string): boolean {
+  return DUE_DATE.safeParse(value).success;
+}
+
 /**
  * Changes a card's fields, and moves it to the end of another column when `toColumnId` names one. An empty or
- * over-long title, over-long notes or an unknown column change nothing.
+ * over-long title, over-long notes, a label or person the board doesn't have, a due date that isn't a real day, or an
+ * unknown column change nothing: whatever comes back, the board can always be saved and read again.
  */
 export function updateCard(
   board: Board,
@@ -215,9 +224,18 @@ export function updateCard(
     if (changes.notes.length > BOARD_LIMITS.notes) return board;
     next.notes = changes.notes;
   }
-  if (changes.label !== undefined) next.label = changes.label;
-  if (changes.person !== undefined) next.person = changes.person;
-  if (changes.due !== undefined) next.due = changes.due;
+  if (changes.label !== undefined) {
+    if (changes.label !== null && !Object.hasOwn(LABELS, changes.label)) return board;
+    next.label = changes.label;
+  }
+  if (changes.person !== undefined) {
+    if (changes.person !== null && !Object.hasOwn(PEOPLE, changes.person)) return board;
+    next.person = changes.person;
+  }
+  if (changes.due !== undefined) {
+    if (changes.due !== null && !isDueDate(changes.due)) return board;
+    next.due = changes.due;
+  }
 
   const edited = (Object.keys(next) as (keyof Card)[]).some((key) => next[key] !== card[key]);
   const moved = to !== from;

@@ -2,11 +2,22 @@
 
 import { type FormEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { inkButton } from "@/features/dashboard/components/styles";
-import { BOARD_LIMITS, type Card, type Column, LABELS, type LabelId, PEOPLE, type PersonId } from "../board";
+import {
+  BOARD_LIMITS,
+  type Card,
+  type Column,
+  LABELS,
+  type LabelId,
+  PEOPLE,
+  type PersonId,
+  isDueDate,
+} from "../board";
 import type { CardChanges } from "../use-board";
 
 const FIELD = "mt-1.5 w-full rounded-lg border border-dw-line bg-dw-surface px-3 py-2 text-base sm:text-[14px]";
 const NONE = "none";
+// A date field lets the year run past four digits; a board only keeps real YYYY-MM-DD days.
+const DUE_ERROR = "Enter a due date with a four-digit year.";
 
 function left(max: number, length: number): string {
   const count = max - length;
@@ -46,6 +57,7 @@ export function CardDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const dueInput = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(card.title);
   const [notes, setNotes] = useState(card.notes);
   const [label, setLabel] = useState<string>(card.label ?? NONE);
@@ -53,6 +65,7 @@ export function CardDialog({
   const [due, setDue] = useState(card.due ?? "");
   const [column, setColumn] = useState(columnId);
   const [error, setError] = useState<string | null>(null);
+  const [dueError, setDueError] = useState<string | null>(null);
   const ids = {
     heading: useId(),
     title: useId(),
@@ -63,6 +76,7 @@ export function CardDialog({
     label: useId(),
     person: useId(),
     due: useId(),
+    dueError: useId(),
     column: useId(),
   };
 
@@ -72,9 +86,12 @@ export function CardDialog({
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) {
-      setError("Give the card a title.");
-      titleInput.current?.focus();
+    const titleProblem = title.trim() ? null : "Give the card a title.";
+    const dueProblem = due && !isDueDate(due) ? DUE_ERROR : null;
+    setError(titleProblem);
+    setDueError(dueProblem);
+    if (titleProblem || dueProblem) {
+      (titleProblem ? titleInput : dueInput).current?.focus();
       return;
     }
     onSave(
@@ -173,13 +190,30 @@ export function CardDialog({
               ))}
             </select>
           </Field>
-          <Field id={ids.due} label="Due date">
+          <Field
+            id={ids.due}
+            label="Due date"
+            hint={
+              dueError && (
+                <p id={ids.dueError} role="alert" className="mt-1.5 font-semibold text-dw-danger">
+                  {dueError}
+                </p>
+              )
+            }
+          >
             <input
+              ref={dueInput}
               id={ids.due}
               type="date"
+              max="9999-12-31"
               value={due}
-              onChange={(event) => setDue(event.target.value)}
-              className={FIELD}
+              onChange={(event) => {
+                setDue(event.target.value);
+                if (dueError && (!event.target.value || isDueDate(event.target.value))) setDueError(null);
+              }}
+              aria-invalid={dueError ? true : undefined}
+              aria-describedby={dueError ? ids.dueError : undefined}
+              className={`${FIELD} aria-[invalid=true]:border-dw-danger`}
             />
           </Field>
           <Field id={ids.column} label="Column">
