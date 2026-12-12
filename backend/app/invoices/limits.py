@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -58,18 +59,23 @@ def _result(count: int, *, limit: int, window_seconds: int, now: datetime) -> Ra
 
 
 class MemoryRateLimiter:
-    """For local runs and tests: counts in this process only, forgetting windows once they end."""
+    """For local runs and tests: counts in this process only, forgetting windows once they end.
+
+    Conversions run on a thread pool, so one lock covers each hit: without it, two at once could both read the same
+    count, or one could add a key while another clears out old windows."""
 
     def __init__(self) -> None:
         # (key, window start) -> (count, window end)
         self._counts: dict[tuple[str, datetime], tuple[int, datetime]] = {}
+        self._lock = threading.Lock()
 
     def hit(self, key: str, *, limit: int, window_seconds: int, now: datetime) -> RateLimitResult:
-        for slot in [slot for slot, (_, ends) in self._counts.items() if ends <= now]:
-            del self._counts[slot]
-        start = _window_start(now, window_seconds)
-        count = self._counts.get((key, start), (0, start))[0] + 1
-        self._counts[(key, start)] = (count, start + timedelta(seconds=window_seconds))
+        with self._lock:
+            for slot in [slot for slot, (_, ends) in self._counts.items() if ends <= now]:
+                del self._counts[slot]
+            start = _window_start(now, window_seconds)
+            count = self._counts.get((key, start), (0, start))[0] + 1
+            self._counts[(key, start)] = (count, start + timedelta(seconds=window_seconds))
         return _result(count, limit=limit, window_seconds=window_seconds, now=now)
 
 

@@ -111,3 +111,72 @@ def test_the_limiter_query_has_a_statement_timeout(monkeypatch):
     monkeypatch.setattr(limits.psycopg, "connect", lambda *args, **kwargs: Connection())
     PostgresRateLimiter("postgresql://user@db.example/site").hit("k", limit=20, window_seconds=3600, now=AT)
     assert statements == ["set local statement_timeout = 3000", UPSERT]
+
+
+class _Interleaving(dict):
+    """A count table that lets a second visitor's hit run while the first is part-way through its own."""
+
+    def __init__(self, during):
+        super().__init__()
+        self._during, self._fired = during, False
+
+    def _once(self):
+        if not self._fired:
+            self._fired = True
+            self._during()
+
+    def items(self):
+        rows = iter(super().items())
+        for row in rows:
+            self._once()
+            yield row
+
+    def get(self, key, default=None):
+        value = super().get(key, default)
+        self._once()
+        return value
+
+
+def _second_hit_during_the_first(limiter, second_key):
+    """Starts another thread's hit while the first is mid-way, and lets it finish if nothing holds it back."""
+    import threading
+
+    errors, results = [], []
+
+    def other():
+        try:
+            results.append(limiter.hit(second_key, limit=5, window_seconds=3600, now=AT))
+        except Exception as error:  # noqa: BLE001 - the test reports whatever the second hit raised
+            errors.append(error)
+
+    thread = threading.Thread(target=other)
+
+    def during():
+        thread.start()
+        thread.join(timeout=0.3)
+
+    return during, thread, errors, results
+
+
+def test_a_hit_while_another_prunes_the_table_does_not_fail():
+    limiter = MemoryRateLimiter()
+    limiter.hit("a", limit=5, window_seconds=3600, now=AT)
+    during, thread, errors, _ = _second_hit_during_the_first(limiter, "b")
+    seeded = dict(limiter._counts)
+    limiter._counts = _Interleaving(during)
+    limiter._counts.update(seeded)
+
+    limiter.hit("a", limit=5, window_seconds=3600, now=AT)
+    thread.join()
+    assert errors == []
+
+
+def test_two_hits_at_once_on_one_key_are_both_counted():
+    limiter = MemoryRateLimiter()
+    during, thread, errors, results = _second_hit_during_the_first(limiter, "a")
+    limiter._counts = _Interleaving(during)
+
+    first = limiter.hit("a", limit=5, window_seconds=3600, now=AT)
+    thread.join()
+    assert errors == []
+    assert sorted([first.remaining, results[0].remaining]) == [3, 4]
