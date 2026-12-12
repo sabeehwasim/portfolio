@@ -52,7 +52,7 @@ class HttpFetcher:
         for attempt in (1, 2):
             try:
                 response = await self._client.get(url)
-            except httpx2.TransportError:  # timeouts and connection errors alike
+            except httpx2.RequestError:  # timeouts, connection errors and answers that can't be decoded
                 if attempt == 2:
                     return Fetched(url, 0, None)
             else:

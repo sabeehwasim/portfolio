@@ -82,3 +82,9 @@ def test_the_client_waits_eight_seconds_and_follows_no_redirects():
     assert TIMEOUT_SECONDS == 8.0
     assert client.timeout == httpx2.Timeout(8.0)
     assert client.follow_redirects is False
+
+
+async def test_an_answer_that_cant_be_decoded_is_retried_then_given_up():
+    fetcher, calls = _fetcher(httpx2.DecodingError, httpx2.DecodingError)
+    assert await fetcher.get(URL) == Fetched(URL, 0, None)
+    assert len(calls) == 2
