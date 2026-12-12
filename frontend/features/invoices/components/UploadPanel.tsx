@@ -13,10 +13,11 @@ type Props = {
   onFiles: (files: File[]) => void;
   onSamples: () => void;
   inputRef: Ref<HTMLInputElement>;
+  samplesRef: Ref<HTMLButtonElement>;
 };
 
 /** Where invoices come in: dropped or chosen PDFs, or the six samples. */
-export function UploadPanel({ working, slow, onFiles, onSamples, inputRef }: Props) {
+export function UploadPanel({ working, slow, onFiles, onSamples, inputRef, samplesRef }: Props) {
   const [dragging, setDragging] = useState(false);
   const busy = working !== null;
 
@@ -76,6 +77,7 @@ export function UploadPanel({ working, slow, onFiles, onSamples, inputRef }: Pro
 
         <div className="flex flex-col gap-3 md:w-72 md:justify-center">
           <button
+            ref={samplesRef}
             type="button"
             onClick={onSamples}
             disabled={busy}

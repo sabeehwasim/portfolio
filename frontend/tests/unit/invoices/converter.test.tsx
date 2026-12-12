@@ -70,7 +70,8 @@ describe("Converter", () => {
     await user.click(screen.getByRole("button", SAMPLES_BUTTON));
     const summary = await screen.findByRole("heading", SUMMARY);
     expect(summary).toHaveFocus();
-    expect(summary.closest("[aria-live='polite']")).not.toBeNull();
+    // Focus announces it; a live region around it as well would have some screen readers read it twice.
+    expect(summary.closest("[aria-live]")).toBeNull();
     expect(convertInvoices).toHaveBeenCalledWith(SAMPLE_FILES);
     expect(screen.queryByText(STARTING_UP)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Download Excel" }));

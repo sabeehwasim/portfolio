@@ -127,6 +127,32 @@ test("the converter fits a 360px phone", async ({ page }) => {
   expect(await pageWidth()).toBeLessThanOrEqual(360);
 });
 
+test("a failed conversion puts focus back on the control that started it", async ({ page }) => {
+  // A 200 that isn't JSON reads as "busy" and, unlike a 4xx or a network failure, logs no console error. The pause
+  // keeps the pressed control disabled for a few frames, long enough for the browser to move focus off it.
+  let sent = 0;
+  await page.route("**/api/py/invoices/convert", async (route) => {
+    sent += 1;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fulfill({ status: 200, contentType: "text/plain", body: "not json" });
+  });
+  await page.goto("/invoices/demo");
+  const alert = page.getByRole("main").getByRole("alert");
+
+  const samples = page.getByRole("button", { name: "Use the 6 sample invoices" });
+  await samples.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toBeVisible();
+  await expect(samples).toBeFocused();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByText("Choose PDF files").click();
+  await (await chooser).setFiles(path.join(SAMPLES, "northbeam-nb-24117.pdf"));
+  await expect.poll(() => sent).toBe(2);
+  await expect(alert).toBeVisible();
+  await expect(fileButton(page)).toBeFocused();
+});
+
 test("the converter works from the keyboard", async ({ page }) => {
   await page.goto("/invoices/demo");
   const samples = page.getByRole("button", { name: "Use the 6 sample invoices" });

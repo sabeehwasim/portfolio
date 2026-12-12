@@ -179,8 +179,9 @@ function Details({ invoice }: { invoice: InvoiceResult }) {
     <div className="rounded-xl bg-dw-page/70 p-4">
       {invoice.notes.length > 0 && (
         <ul className="space-y-1">
-          {invoice.notes.map((note) => (
-            <li key={note} className={invoice.status === "check" ? "font-semibold text-dw-danger" : ""}>
+          {invoice.notes.map((note, index) => (
+            // Two notes can read the same (two unreadable dates with the same text), so the index keeps them apart.
+            <li key={`${index}-${note}`} className={invoice.status === "check" ? "font-semibold text-dw-danger" : ""}>
               {note}
             </li>
           ))}

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Results } from "@/features/invoices/components/Results";
 import { invoice, line } from "./fixtures";
 
@@ -81,6 +81,17 @@ describe("Results", () => {
     render(<Results invoices={FOUR} />);
     await user.click(table().getByRole("button", { name: "Show notes for scan.pdf" }));
     expect(table().getByText(/scanned image with no text/)).toBeInTheDocument();
+  });
+
+  it("shows two identical notes on one invoice, with no duplicate-key warning", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = userEvent.setup();
+    const note = "The date “03/04/2026” could also be 3 April 2026; it was read month first.";
+    render(<Results invoices={[invoice({ file: "twice.pdf", status: "check", lines: [], notes: [note, note] })]} />);
+    await user.click(table().getByRole("button", { name: "Show notes for twice.pdf" }));
+    expect(table().getAllByText(note)).toHaveLength(2);
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+    errors.mockRestore();
   });
 
   it("gives freight lines a Date column and their weight with its unit", async () => {

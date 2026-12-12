@@ -23,14 +23,16 @@ export function Converter() {
   // Set at once, before React re-renders the button as disabled, so a double press sends one request.
   const busy = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const focusUpload = useRef(false);
+  const samplesButton = useRef<HTMLButtonElement>(null);
+  // The control to focus once the upload panel is back and enabled: after "Start over", which removes the button
+  // that had focus, the file button; after a failure, the control that started the conversion, which the browser
+  // took focus from while it was disabled.
+  const focusWhenReady = useRef<Working["via"] | null>(null);
 
-  // "Start over" removes the button that had focus, so focus goes to the file button that replaces it.
   useEffect(() => {
-    if (phase.name === "ready" && focusUpload.current) {
-      focusUpload.current = false;
-      fileInput.current?.focus();
-    }
+    if (phase.name !== "ready" || !focusWhenReady.current) return;
+    (focusWhenReady.current === "samples" ? samplesButton : fileInput).current?.focus();
+    focusWhenReady.current = null;
   }, [phase]);
 
   const focusSummary = useCallback((heading: HTMLHeadingElement | null) => heading?.focus(), []);
@@ -45,6 +47,7 @@ export function Converter() {
       setPhase({ name: "done", response: await convertInvoices(await files()) });
     } catch (reason) {
       setError(reason instanceof ConvertError ? reason.message : BUSY_MESSAGE);
+      focusWhenReady.current = working.via;
       setPhase({ name: "ready" });
     } finally {
       clearTimeout(timer);
@@ -64,7 +67,7 @@ export function Converter() {
   }
 
   function startOver() {
-    focusUpload.current = true;
+    focusWhenReady.current = "files";
     setPhase({ name: "ready" });
   }
 
@@ -74,8 +77,8 @@ export function Converter() {
   return (
     <div className="mt-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between [&:has(h2)]:mb-4">
-        {/* Always in the page, so the summary is announced when it arrives. */}
-        <div aria-live="polite">
+        {/* Not a live region: the summary takes focus when it arrives, which announces it once. */}
+        <div>
           {summary && (
             <h2 ref={focusSummary} tabIndex={-1} className="text-xl font-bold tracking-[-0.01em] focus:outline-none">
               <span className="dw-highlight px-0.5">{summary.count}</span>
@@ -106,6 +109,7 @@ export function Converter() {
           working={phase.name === "working" ? { count: phase.count, via: phase.via } : null}
           slow={slow}
           inputRef={fileInput}
+          samplesRef={samplesButton}
           onFiles={chooseFiles}
           onSamples={() => void convert({ count: SAMPLE_INVOICES.length, via: "samples" }, () => loadSamples())}
         />
