@@ -2,7 +2,8 @@
 
 Book pages are fetched four at a time but given out in listing order. A run stops after its pages, its book cap or
 its time limit, whichever comes first, and always ends with a `done` event. Closing the stream cancels every fetch
-still in flight, so nothing keeps asking the shop for a visitor who has gone.
+still in flight. A server closes it when the visitor goes only if it learns of it: uvicorn does, but Vercel doesn't tell
+a Python function that its client has left, so there a run the visitor stopped still finishes, within its caps.
 
 Events (one JSON object a line on the wire):
 - page: {page, pages, path, status, books, from, age}

@@ -180,7 +180,10 @@ async def stream_run(
     clock: Callable[[], float],
     now: Callable[[], datetime],
 ) -> AsyncIterator[bytes]:
-    """The run as NDJSON lines. When the visitor leaves, closing this closes the run, which cancels its fetches."""
+    """The run as NDJSON lines. Closing this closes the run, which cancels its fetches; the server closes it when
+    the visitor leaves only if it learns of it (uvicorn does; Vercel's Python functions don't, so there the run goes
+    on to its caps).
+    """
     client = make_client(transport)
     done: dict[str, Any] | None = None
     try:

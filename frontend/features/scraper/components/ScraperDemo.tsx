@@ -17,7 +17,7 @@ const clock = () => performance.now();
 
 /**
  * The scraper, run from the page: pick what to collect, watch each request and each book come in, then download the
- * rows. Stop keeps what has arrived. Leaving the page stops the run too.
+ * rows. Stop keeps what has arrived and hangs up, as leaving the page does.
  */
 export function ScraperDemo() {
   const [state, dispatch] = useReducer(runReducer, initialRunState);
