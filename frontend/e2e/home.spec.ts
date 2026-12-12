@@ -122,9 +122,11 @@ test("each demo video has an MP4 copy for Safari without WebM", async ({ page, r
       .locator("video source")
       .evaluateAll((nodes) => nodes.map((node) => ({ src: node.getAttribute("src"), type: node.getAttribute("type") })));
     expect(sources.map((source) => source.type), path).toEqual(["video/webm", "video/mp4"]);
-    const response = await request.get(sources[1].src!);
-    expect(response.status(), path).toBe(200);
+    // Safari asks for video in byte ranges, so ask for the first two bytes rather than the whole file.
+    const response = await request.get(sources[1].src!, { headers: { Range: "bytes=0-1" } });
+    expect(response.status(), path).toBe(206);
     expect(response.headers()["content-type"], path).toBe("video/mp4");
+    expect(response.headers()["content-range"], path).toMatch(/^bytes 0-1\/\d+$/);
   }
 });
 
