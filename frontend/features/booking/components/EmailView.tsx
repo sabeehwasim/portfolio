@@ -62,10 +62,10 @@ export function EmailView({ email }: { email: Email }) {
           </p>
           <p className="mt-6">Hi {d.firstName},</p>
           <p className="mt-2">{lead(email)}</p>
-          <dl className={`mt-5 space-y-3 rounded-lg bg-fl-page p-4 text-[14px] ${cancelled ? "text-fl-muted" : ""}`}>
+          <dl className={`mt-5 grid gap-3 rounded-lg bg-fl-page p-4 text-[14px] sm:grid-cols-2 ${cancelled ? "text-fl-muted" : ""}`}>
             <Detail label="Service" value={d.service} />
             <Detail label="Stylist" value={d.stylist} />
-            <div>
+            <div className="sm:col-span-2">
               <dt className="text-[12px] font-semibold text-fl-muted">Date and time</dt>
               <dd className="font-semibold">
                 {d.previous && (
