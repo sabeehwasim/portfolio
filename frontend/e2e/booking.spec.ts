@@ -207,6 +207,8 @@ test("two visitors don't see each other's bookings or emails", async ({ page, ne
 });
 
 test("demo pages fit a 360px phone", async ({ page }) => {
+  // About twenty page loads and a booking: on a fresh preview that can take the whole default 30 seconds.
+  test.slow();
   await page.setViewportSize({ width: 360, height: 800 });
   const fits = async (what: string) => {
     await settled(page);
