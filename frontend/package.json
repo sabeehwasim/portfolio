@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:wordpress": "playwright test --config playwright.wordpress.config.ts --project e2e",
+    "capture:booking": "playwright test --config playwright.capture.config.ts booking",
     "capture:chrome-extension": "playwright test --config playwright.capture.config.ts chrome-extension",
     "capture:dashboard": "playwright test --config playwright.capture.config.ts dashboard",
     "capture:invoices": "playwright test --config playwright.capture.config.ts invoices",
