@@ -66,6 +66,17 @@ describe("the generated studio", () => {
     }
   });
 
+  it("books nothing on the studio's closed day or on a stylist's day off", () => {
+    for (const [now, g] of STUDIOS) {
+      for (const closure of g.closures) {
+        const onIt = active(g).filter(
+          (a) => studioDate(a.startsAt) === closure.date && (closure.staffId === null || a.staffId === closure.staffId),
+        );
+        expect(onIt, `${closure.reason} on ${closure.date}, made ${now.toISOString()}`).toEqual([]);
+      }
+    }
+  });
+
   it("puts at least 6 appointments on today, and one still to come while more than 2 hours of opening remain", () => {
     for (const [now, g] of STUDIOS) {
       const today = studioDate(now);

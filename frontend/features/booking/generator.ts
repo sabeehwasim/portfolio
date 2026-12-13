@@ -11,7 +11,7 @@ import type {
 import { mulberry32 } from "@/lib/random";
 import { FIRST_NAMES, LAST_NAMES, NOTES, OPENING_HOURS, SERVICES, STAFF } from "./data/studio";
 import { emailDetails, emailSubject } from "./emails/details";
-import { customerWindow, firstOpenDate, type Schedule, workingSpan } from "./slots";
+import { customerWindow, firstOpenDate, type Schedule, studioClosed, workingSpan } from "./slots";
 import { addDays, atStudioTime, studioDate, weekdayOf } from "./time";
 
 type Row<T extends { $inferSelect: object }> = Omit<T["$inferSelect"], "sandboxId">;
@@ -135,9 +135,10 @@ export function generateStudio(now: Date): GeneratedStudio {
   });
   const empty = studioSchedule(base);
 
-  // Walk each working stylist's day, booking services or leaving gaps.
+  // Walk each working stylist's day, booking services or leaving gaps. The studio's closed day stays empty.
   for (let offset = -PAST_DAYS; offset <= FUTURE_DAYS; offset++) {
     const date = addDays(today, offset);
+    if (studioClosed(empty, date)) continue;
     const chance = placeChance(occupancy(offset));
     for (const member of base.staff) {
       const span = workingSpan(empty, member.id, date);
