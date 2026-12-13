@@ -2,7 +2,7 @@ import type { OrderStatus, orderItems, orders, products } from "@/db/schema/dash
 import { CATALOG, plannerYear } from "./data/catalog";
 import { CITIES, FIRST_NAMES, LAST_NAMES } from "./data/people";
 import { SALES_WINDOW_MS } from "./metrics";
-import { mulberry32 } from "./random";
+import { mulberry32 } from "@/lib/random";
 import { addDays, atStoreTime, daysBetween, sameTimeDaysAgo, startOfStoreDay, storeDate, weekStart } from "./time";
 
 export type ProductSeed = Omit<typeof products.$inferInsert, "sandboxId">;

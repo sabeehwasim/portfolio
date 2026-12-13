@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { and, count, eq, gt, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { orderItems, orders, products, sandboxes } from "@/db/schema";
 import type { NightlyJob } from "@/lib/nightly";
+import { isUuid } from "@/lib/signed-id";
+import { newSandboxId } from "@/lib/uuid7";
 import { generateStore } from "./generator";
-import { isUuid } from "./session";
 
 /** A copy lives for 24 hours from when it was made. */
 export const COPY_LIFETIME_MS = 86_400_000;
@@ -15,23 +15,6 @@ export const COPY_LIFETIME_MS = 86_400_000;
  */
 export const STORAGE_LIMITS = { maxBytes: 800 * 1024 * 1024, maxCopies: 2000 };
 export type StorageLimits = { maxBytes: number; maxCopies: number };
-
-let lastIdMs = 0;
-
-/**
- * A time-ordered UUID (version 7): a 48-bit millisecond clock, then random bits. Every key in the dashboard
- * tables starts with the copy's id, so a later id puts a new copy's rows at the end of each index, where
- * pages fill up, instead of splitting pages half-empty in the middle (random ids cost a copy up to 50% more).
- */
-export function newSandboxId(): string {
-  lastIdMs = Math.max(Date.now(), lastIdMs + 1);
-  const bytes = randomBytes(16);
-  bytes.writeUIntBE(lastIdMs, 0, 6);
-  bytes[6] = (bytes[6] & 0x0f) | 0x70;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.toString("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 /**
  * Makes a visitor's copy of a freshly generated store. Neon's HTTP driver has no transactions, so the copy

@@ -3,36 +3,21 @@
  * on screen use it, whatever the server's or the visitor's time zone. Dates are `YYYY-MM-DD` strings.
  */
 
+import { zonedClock } from "@/lib/zoned-clock";
+
 export const STORE_TIME_ZONE = "America/New_York";
 
 const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
 
-const wallClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: STORE_TIME_ZONE,
-  hourCycle: "h23",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+const clock = zonedClock(STORE_TIME_ZONE);
+const wallClockMs = clock.wallClockMs;
+
 const longDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 const dateMonthDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 const shortWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
 const monthDay = new Intl.DateTimeFormat("en-US", { timeZone: STORE_TIME_ZONE, month: "short", day: "numeric" });
 const clockTime = new Intl.DateTimeFormat("en-US", { timeZone: STORE_TIME_ZONE, hour: "numeric", minute: "2-digit" });
-
-/** What New York's clocks read at `instant`, written as milliseconds as if that reading were UTC. */
-function wallClockMs(instant: Date): number {
-  const part: Record<string, number> = {};
-  for (const { type, value } of wallClock.formatToParts(instant)) part[type] = Number(value);
-  return (
-    Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second) + instant.getUTCMilliseconds()
-  );
-}
 
 function dateMs(date: string): number {
   const [year, month, day] = date.split("-").map(Number);
@@ -45,16 +30,11 @@ function isoDate(ms: number): string {
 
 /** The instant at which New York's clocks read `msIntoDay` past midnight on `date`. */
 export function atStoreTime(date: string, msIntoDay: number): Date {
-  const target = dateMs(date) + msIntoDay;
-  // New York is 4 or 5 hours behind UTC. Guess 5, read the clock there and correct by the difference;
-  // the second pass settles the days the clocks change.
-  let guess = target + 5 * HOUR_MS;
-  for (let pass = 0; pass < 2; pass++) guess += target - wallClockMs(new Date(guess));
-  return new Date(guess);
+  return clock.at(date, msIntoDay);
 }
 
 export function storeDate(instant: Date): string {
-  return isoDate(wallClockMs(instant));
+  return clock.dateOf(instant);
 }
 
 /** "2026-12-08 22:10": New York's clocks at `instant`, to the minute, for files. */
