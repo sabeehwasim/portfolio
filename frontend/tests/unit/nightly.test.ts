@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/cron/nightly/route";
 import { count, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { landingSignups, products, rateLimits, sandboxes, scraperPages } from "@/db/schema";
+import { appointments, bookingSandboxes, landingSignups, products, rateLimits, sandboxes, scraperPages } from "@/db/schema";
+import { createSandbox as createBookingSandbox, purgeOldBookingSandboxes } from "@/features/booking/sandbox";
 import { createSandbox, purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
 import { purgeLandingSignups } from "@/features/landing/store";
 import { purgeScraperPages } from "@/features/scraper/purge";
@@ -89,6 +90,20 @@ describe("with a database", () => {
     expect(await purgeOldDashboardSandboxes.run(db, NOW)).toBe(0);
   });
 
+  it("purges booking copies made more than 24 hours ago, with their rows", async () => {
+    const appointmentsOf = async (id: string) =>
+      (await db.select({ n: count() }).from(appointments).where(eq(appointments.sandboxId, id)))[0].n;
+    const old = await createBookingSandbox(db, new Date(NOW.getTime() - 25 * HOUR));
+    const recent = await createBookingSandbox(db, new Date(NOW.getTime() - HOUR));
+    expect(await appointmentsOf(old)).toBeGreaterThan(0);
+
+    expect(purgeOldBookingSandboxes.name).toBe("purge-old-booking-sandboxes");
+    expect(await purgeOldBookingSandboxes.run(db, NOW)).toBe(1);
+    expect(await db.select({ id: bookingSandboxes.id }).from(bookingSandboxes)).toEqual([{ id: recent }]);
+    expect(await appointmentsOf(old)).toBe(0);
+    expect(await purgeOldBookingSandboxes.run(db, NOW)).toBe(0);
+  });
+
   it("deletes every waitlist sign-up each night", async () => {
     const signup = (firstName: string, createdAt: Date) => ({
       firstName,
@@ -128,6 +143,7 @@ describe("with a database", () => {
     expect(NIGHTLY_JOBS.map((job) => job.name)).toEqual([
       "purge-old-rate-limits",
       "purge-old-dashboard-sandboxes",
+      "purge-old-booking-sandboxes",
       "purge-landing-signups",
       "purge-scraper-pages",
       "clear-forms-sheet",

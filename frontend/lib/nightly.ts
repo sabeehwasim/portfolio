@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { rateLimits } from "@/db/schema";
+import { purgeOldBookingSandboxes } from "@/features/booking/sandbox";
 import { purgeOldDashboardSandboxes } from "@/features/dashboard/sandbox";
 import { clearFormsSheet } from "@/features/forms/nightly";
 import { purgeLandingSignups } from "@/features/landing/store";
@@ -31,6 +32,7 @@ export const purgeOldRateLimits: NightlyJob = {
 export const NIGHTLY_JOBS: NightlyJob[] = [
   purgeOldRateLimits,
   purgeOldDashboardSandboxes,
+  purgeOldBookingSandboxes,
   purgeLandingSignups,
   purgeScraperPages,
   clearFormsSheet,
