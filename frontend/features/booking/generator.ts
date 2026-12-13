@@ -175,7 +175,10 @@ export function generateStudio(now: Date): GeneratedStudio {
     refs.add(ref);
     const lead = startsAt <= now ? DAY_MS * (1 + random() * 13) : 0;
     const bookedMs =
-      startsAt <= now ? startsAt.getTime() - lead : now.getTime() - random() * Math.min(10 * DAY_MS, now.getTime());
+      startsAt <= now
+        ? startsAt.getTime() - lead
+        : now.getTime() - MINUTE_MS - random() * Math.min(10 * DAY_MS, now.getTime());
+    // At least a minute before the copy is made, so no generated email counts as one the visitor's actions sent.
     const bookedAt = new Date(Math.floor(bookedMs / MINUTE_MS) * MINUTE_MS);
     const note = random() < NOTE_RATE ? pick(NOTES) : null;
     const noShow = random() < NO_SHOW_RATE;
