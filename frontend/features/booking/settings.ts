@@ -15,11 +15,13 @@ import { addDays, atStudioTime, studioDate } from "./time";
 export const SETTINGS_CAPS = { services: 30, staff: 12, closures: 60 } as const;
 export const CLOSURE_DAYS_AHEAD = 90;
 
-export type SaveResult = { status: "saved"; id: number } | { status: "invalid"; message: string } | { status: "full" };
-export type SettingResult = { status: "saved" } | { status: "invalid"; message: string };
+/** A refusal, with the form field it is about when there is one. */
+export type Refusal = { status: "invalid"; message: string; field?: string };
+export type SaveResult = { status: "saved"; id: number } | Refusal | { status: "full" };
+export type SettingResult = { status: "saved" } | Refusal;
 export type ClosureResult =
   | { status: "added"; bookingsThatDay: number }
-  | { status: "invalid"; message: string }
+  | Refusal
   | { status: "full" };
 
 export const NOT_IN_COPY = {
@@ -29,7 +31,8 @@ export const NOT_IN_COPY = {
 
 const ATTEMPTS = 3;
 
-const invalid = (message: string) => ({ status: "invalid" as const, message });
+const invalid = (message: string, field?: string): Refusal =>
+  field ? { status: "invalid", message, field } : { status: "invalid", message };
 const firstName = (name: string) => name.trim().split(/\s+/)[0];
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -93,7 +96,7 @@ export async function saveService(db: Db, sandboxId: string, input: ServiceField
     .where(eq(services.sandboxId, sandboxId));
   if (id !== undefined && !existing.some((s) => s.id === id)) return invalid(NOT_IN_COPY.service);
   const clash = existing.find((s) => s.id !== id && sameName(s.name, input.name));
-  if (clash) return invalid(`There's already a service called ${clash.name}.`);
+  if (clash) return invalid(`There's already a service called ${clash.name}.`, "name");
 
   const fields = {
     name: input.name,
@@ -169,7 +172,7 @@ export async function saveStaff(db: Db, sandboxId: string, input: StaffFields, i
   const existing = await db.select({ id: staff.id, name: staff.name }).from(staff).where(eq(staff.sandboxId, sandboxId));
   if (id !== undefined && !existing.some((s) => s.id === id)) return invalid(NOT_IN_COPY.staff);
   const clash = existing.find((s) => s.id !== id && sameName(s.name, input.name));
-  if (clash) return invalid(`There's already a stylist called ${clash.name}.`);
+  if (clash) return invalid(`There's already a stylist called ${clash.name}.`, "name");
 
   const fields = { name: input.name, title: input.title, colour: input.colour };
   let staffId = id;
@@ -258,7 +261,7 @@ export async function saveOpeningHours(db: Db, sandboxId: string, hours: WeekHou
 export async function addClosure(db: Db, sandboxId: string, input: ClosureFields, now: Date): Promise<ClosureResult> {
   const today = studioDate(now);
   if (input.date < today || input.date > addDays(today, CLOSURE_DAYS_AHEAD)) {
-    return invalid("Choose a date from today to 90 days ahead.");
+    return invalid("Choose a date from today to 90 days ahead.", "date");
   }
   const [existing, members] = await Promise.all([
     db
@@ -276,6 +279,7 @@ export async function addClosure(db: Db, sandboxId: string, input: ClosureFields
   if (existing.some((c) => c.date === input.date && c.staffId === input.staffId)) {
     return invalid(
       input.staffId === null ? "The studio is already closed that day." : `${firstName(members[0].name)} is already off that day.`,
+      "date",
     );
   }
   if (existing.length >= SETTINGS_CAPS.closures) return { status: "full" };

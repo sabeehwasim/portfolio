@@ -39,3 +39,25 @@ export function CalendarSkeleton() {
     </div>
   );
 }
+
+export function SettingsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-4">
+      <div className={`h-8 w-48 ${block}`} />
+      <div className={`h-[420px] ${block}`} />
+    </div>
+  );
+}
+
+export function EmailsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      <div className={`h-9 w-56 ${block}`} />
+      <div className={`mt-3 h-5 w-full max-w-lg ${block}`} />
+      <div className="mt-6 grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <div className={`h-[420px] ${block}`} />
+        <div className={`hidden h-[560px] lg:block ${block}`} />
+      </div>
+    </div>
+  );
+}

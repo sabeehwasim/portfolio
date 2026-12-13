@@ -207,9 +207,17 @@ export async function markAppointmentAction(_previous: ActionResult | null, form
   }
 }
 
-/** The first problem with a settings form, in words a visitor can act on. */
+/**
+ * The first problem with a settings form, in words a visitor can act on, and the field it is in: a day of the week's
+ * hours is "hours-{day}", anything else its own name.
+ */
 function firstIssue(error: z.ZodError): ActionResult {
-  return { status: "invalid", message: error.issues[0]?.message ?? "Check the form and try again." };
+  const issue = error.issues[0];
+  const message = issue?.message ?? "Check the form and try again.";
+  const day = issue?.path.find((key) => typeof key === "number");
+  const name = issue?.path.find((key) => typeof key === "string");
+  const field = day !== undefined ? `hours-${day}` : typeof name === "string" ? name : undefined;
+  return field ? { status: "invalid", message, field } : { status: "invalid", message };
 }
 
 const optionalId = (form: FormData) => {

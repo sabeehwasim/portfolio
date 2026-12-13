@@ -9,7 +9,8 @@ export type ActionLink = { href: string; label: string };
 /** What a demo action tells the screen: done, a problem with the input, try later, or start again. */
 export type ActionResult =
   | { status: "ok"; message: string; link?: ActionLink }
-  | { status: "invalid"; message: string; link?: ActionLink }
+  /** `field` names the form field the problem is in, when there is one ("name", "hours-2"). */
+  | { status: "invalid"; message: string; field?: string; link?: ActionLink }
   | { status: "busy" }
   | { status: "expired" };
 

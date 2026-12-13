@@ -123,13 +123,14 @@ describe("a hand-made request", () => {
     });
     await expect(
       actions.saveServiceAction(null, form({ name: "Scalp", category: "Styling", description: "", durationMinutes: "20", priceDollars: "3" })),
-    ).resolves.toEqual({ status: "invalid", message: "Choose a length from 15 minutes to 4 hours." });
+    ).resolves.toEqual({ status: "invalid", message: "Choose a length from 15 minutes to 4 hours.", field: "durationMinutes" });
     await expect(
       actions.saveOpeningHoursAction(null, form({ ...week("open", "540", "1080"), "opens-3": "1200", "closes-3": "1080" })),
-    ).resolves.toEqual({ status: "invalid", message: "Make the end time later than the start time." });
+    ).resolves.toEqual({ status: "invalid", message: "Make the end time later than the start time.", field: "hours-3" });
     await expect(actions.addClosureAction(null, form({ date: "next week", reason: "" }))).resolves.toEqual({
       status: "invalid",
       message: "Choose a date.",
+      field: "date",
     });
     expect(console.error).not.toHaveBeenCalled();
   });

@@ -1,4 +1,3 @@
-import { weekOf } from "../calendar-layout";
 import type { CalendarDay } from "../queries/calendar";
 import { STAFF_DAYS_AHEAD } from "../slots";
 import { addDays } from "../time";
@@ -32,5 +31,3 @@ export function CalendarView({
     </div>
   );
 }
-
-export { weekOf };

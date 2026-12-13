@@ -64,6 +64,7 @@ describe("settings", () => {
       expect(await saveService(db, copy, { ...NEW_SERVICE, name: "beard TRIM" })).toEqual({
         status: "invalid",
         message: "There's already a service called Beard trim.",
+        field: "name",
       });
       expect((await saveService(db, copy, { ...NEW_SERVICE, name: "Beard trim" }, 3)).status).toBe("saved");
     });
@@ -167,6 +168,7 @@ describe("settings", () => {
       expect(await addClosure(db, copy, { date: day, staffId: null, reason: "" }, NOW)).toEqual({
         status: "invalid",
         message: "The studio is already closed that day.",
+        field: "date",
       });
     });
 
@@ -185,6 +187,7 @@ describe("settings", () => {
       expect(await addClosure(db, copy, { date: addDays(TODAY, -1), staffId: null, reason: "" }, NOW)).toEqual({
         status: "invalid",
         message: "Choose a date from today to 90 days ahead.",
+        field: "date",
       });
       expect((await addClosure(db, copy, { date: addDays(TODAY, 91), staffId: null, reason: "" }, NOW)).status).toBe("invalid");
       const [studioClosure] = (await loadStudioHours(db, copy, NOW)).closures;
