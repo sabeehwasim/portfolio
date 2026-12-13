@@ -97,10 +97,36 @@ test("the home page lists the web scraper, the landing page, the task board, the
   }
 });
 
-test("pictures load straight from their files on /, /dashboard, /invoices, /scraper, /landing, /tasks, /chrome-extension and /wordpress-plugin", async ({ page }) => {
+test("the hero shows three windows on wide screens and only the first on a phone", async ({ page }) => {
+  const windows = [
+    { name: /Screenshot of Orders & inventory dashboard/, href: "/dashboard/demo" },
+    { name: /Screenshot of Invoices to Excel/, href: "/invoices/demo" },
+    { name: /Screenshot of Booking system/, href: "/booking/demo" },
+  ];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  for (const { name, href } of windows) {
+    const heroWindow = page.getByRole("link", { name });
+    await expect(heroWindow).toBeVisible();
+    await expect(heroWindow).toHaveAttribute("href", href);
+    const box = await heroWindow.boundingBox();
+    expect(box, `${href} window at 1280px`).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: windows[0].name })).toBeVisible();
+  for (const { name } of windows.slice(1)) await expect(page.getByRole("link", { name })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("pictures load straight from their files on /, /dashboard, /invoices, /booking, /scraper, /landing, /tasks, /chrome-extension and /wordpress-plugin", async ({ page }) => {
   // The site deploys as a Vercel service, which has no image optimiser: a /_next/image
   // address works on a local build but is a 404 once deployed.
-  for (const path of ["/", "/dashboard", "/invoices", "/scraper", "/landing", "/tasks", "/chrome-extension", "/wordpress-plugin"]) {
+  for (const path of ["/", "/dashboard", "/invoices", "/booking", "/scraper", "/landing", "/tasks", "/chrome-extension", "/wordpress-plugin"]) {
     await page.goto(path);
     const pictures = await page.locator("img").all();
     expect(pictures.length, `pictures on ${path}`).toBeGreaterThan(0);
@@ -118,7 +144,7 @@ test("pictures load straight from their files on /, /dashboard, /invoices, /scra
 });
 
 test("each demo video has an MP4 copy for Safari without WebM", async ({ page, request }) => {
-  for (const path of ["/dashboard", "/invoices", "/scraper", "/landing", "/tasks", "/chrome-extension", "/wordpress-plugin"]) {
+  for (const path of ["/dashboard", "/invoices", "/booking", "/scraper", "/landing", "/tasks", "/chrome-extension", "/wordpress-plugin"]) {
     await page.goto(path);
     const sources = await page
       .locator("video source")
@@ -144,7 +170,7 @@ test("the social preview image is served as a PNG", async ({ request }) => {
   expect(response.headers()["content-type"]).toMatch(/^image\/png/);
 });
 
-for (const slug of ["dashboard", "invoices", "scraper", "landing", "tasks", "chrome-extension", "wordpress-plugin"]) {
+for (const slug of ["dashboard", "invoices", "booking", "scraper", "landing", "tasks", "chrome-extension", "wordpress-plugin"]) {
   test(`the /${slug} page has its own share image`, async ({ page, request }) => {
     await page.goto(`/${slug}`);
     // Next.js adds a hash to the image's address, so follow the page's own tag. It names the live site, so ask
