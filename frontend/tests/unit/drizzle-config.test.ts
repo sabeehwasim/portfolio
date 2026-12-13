@@ -48,7 +48,7 @@ describe("drizzle.config", () => {
 
   it("manages the site and dashboard schemas, so their migrations are generated", async () => {
     const { default: config } = await import("@/drizzle.config");
-    expect((config as { schemaFilter: string[] }).schemaFilter).toEqual(["site", "dashboard"]);
+    expect((config as { schemaFilter: string[] }).schemaFilter).toEqual(["site", "dashboard", "booking"]);
   });
 
   it("still loads with no database settings, so `db:generate` works offline", async () => {

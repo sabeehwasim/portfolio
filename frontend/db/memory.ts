@@ -1,5 +1,6 @@
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { type Db, MEMORY_DATABASE_URL } from "./client";
@@ -13,7 +14,8 @@ export { MEMORY_DATABASE_URL };
  * migrations folder is found from the working directory (bundled server code has no source path).
  */
 export async function createMemoryDb(): Promise<{ client: PGlite; db: Db }> {
-  const client = new PGlite();
+  // btree_gist backs the booking demo's rule against double bookings (migration 0004).
+  const client = new PGlite({ extensions: { btree_gist } });
   const db = drizzle({ client, schema });
   await migrate(db, { migrationsFolder: path.join(process.cwd(), "db", "migrations") });
   return { client, db };
