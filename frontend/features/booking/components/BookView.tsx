@@ -1,6 +1,6 @@
 import type { BookFlow } from "../book-flow";
 import { bookHref } from "../book-flow";
-import { TAKEN_MESSAGE } from "../copy";
+import { TAKEN_MESSAGE, UNAVAILABLE_MESSAGE } from "../copy";
 import { STUDIO_NAME } from "../data/studio";
 import type { Span } from "../slots";
 import { formatClock, weekdayName } from "../time";
@@ -77,9 +77,9 @@ function StepBody({ flow }: { flow: BookFlow }) {
       const base = { service: flow.service.id, stylist: flow.who };
       return (
         <>
-          {flow.taken && (
+          {flow.gone && (
             <p role="alert" className="mb-5 rounded-xl bg-fl-danger/10 px-4 py-3 font-semibold text-fl-danger">
-              {TAKEN_MESSAGE}
+              {flow.gone === "taken" ? TAKEN_MESSAGE : UNAVAILABLE_MESSAGE}
             </p>
           )}
           <TimePicker

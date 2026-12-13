@@ -120,6 +120,14 @@ describe("free times", () => {
     expect(four?.staffIds).toEqual([1]);
   });
 
+  it("with anyone, leaves the appointment being moved out of its stylist's count", () => {
+    // Stylist 1 has two appointments, one of them the one being moved; stylist 2 has one. Moving it, they are equal.
+    const s = schedule({ appointments: [booked(1, 1, 9, 10), booked(2, 1, 10, 11), booked(3, 2, 17, 18)] });
+    const times = freeTimes(s, CUT, MONDAY, "any", WINDOW, 2);
+    const noon = times.find((t) => t.startsAt.getTime() === at(MONDAY, 12).getTime());
+    expect(noon?.staffIds).toEqual([1, 2]);
+  });
+
   it("puts the lower id first on a tie", () => {
     expect(staffPreference(schedule(), MONDAY, [2, 1])).toEqual([1, 2]);
   });

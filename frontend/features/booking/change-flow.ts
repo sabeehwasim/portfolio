@@ -1,12 +1,12 @@
 import type { Db } from "@/db/client";
-import { type SearchParams, type Stylist, type TimeStep, timeStep } from "./book-flow";
+import { dateParam, type Gone, type SearchParams, type Stylist, type TimeStep, timeStep } from "./book-flow";
 import { startInput, whoInput } from "./inputs";
-import { changeLock } from "./mutations";
+import { changeLock, findTime } from "./mutations";
 import { type AppointmentView, findAppointment } from "./queries/appointments";
 import { loadSchedule } from "./queries/schedule";
 import { listStaff } from "./queries/services";
 import type { ChangeParty } from "@/db/schema/booking";
-import { customerWindow, freeTimes, staffWindow, type Who } from "./slots";
+import { customerWindow, staffWindow, type Who } from "./slots";
 import { studioDate } from "./time";
 
 export type ChangeFlow =
@@ -19,7 +19,7 @@ export type ChangeFlow =
       who: Who;
       time: TimeStep;
       chosen: Date | null;
-      taken: boolean;
+      gone: Gone;
     };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -61,22 +61,19 @@ export async function loadChangeFlow(
         : "any";
   const service = { id: booking.serviceId, durationMinutes: booking.durationMinutes };
 
-  const date = one(params.date);
-  let requested = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  let requested = dateParam(params.date);
   const start = startInput.safeParse(one(params.start));
-  let taken = false;
+  let gone: Gone = null;
   if (start.success) {
     const day = studioDate(start.data);
-    const free = freeTimes(schedule, service, day, who, window, booking.id).some(
-      (t) => t.startsAt.getTime() === start.data.getTime(),
-    );
-    if (free) {
+    const verdict = findTime(schedule, service, start.data, who, window, booking.id);
+    if (verdict.status === "free") {
       const time = timeStep(schedule, service, who, window, day, booking.id);
-      return { status: "ready", booking, stylists, who, time, chosen: start.data, taken: false };
+      return { status: "ready", booking, stylists, who, time, chosen: start.data, gone: null };
     }
-    taken = true;
+    gone = verdict.status;
     requested = day;
   }
   const time = timeStep(schedule, service, who, window, requested ?? studioDate(booking.startsAt), booking.id);
-  return { status: "ready", booking, stylists, who, time, chosen: null, taken };
+  return { status: "ready", booking, stylists, who, time, chosen: null, gone };
 }

@@ -3,6 +3,7 @@ import type { EmailKind } from "@/db/schema/booking";
 import type { AppointmentView } from "../queries/appointments";
 import { studioDate } from "../time";
 import { BookingCard } from "./BookingCard";
+import { ForgetDetails } from "./ForgetDetails";
 import { textLink } from "./styles";
 
 export type BookingNotice = "new" | "changed" | "cancelled" | null;
@@ -31,6 +32,7 @@ export function BookingView({
         <h1 className="text-[30px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[36px]">
           {isNew ? "You're booked" : "Your booking"}
         </h1>
+        {isNew && <ForgetDetails />}
         {isNew && (
           <p className="mt-2 text-[15px] text-fl-muted">
             {`We've sent a confirmation to ${booking.customerEmail}. Keep your reference to change or cancel it.`}

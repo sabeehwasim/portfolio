@@ -1,7 +1,7 @@
 import type { AppointmentStatus } from "@/db/schema/booking";
 import type { Span } from "./slots";
 import { STAFF_DAYS_AHEAD } from "./slots";
-import { addDays, studioDate, studioMinutes, weekdayOf } from "./time";
+import { addDays, isRealDate, studioDate, studioMinutes, weekdayOf } from "./time";
 
 /** How the staff calendar lays out a day: blocks in quarter hours, statuses in words, the date in the address. */
 
@@ -38,7 +38,7 @@ export const STATUS_WORDS: Record<ShownStatus, string> = {
 
 /** The calendar's date from the address: a real date from 60 days back to 60 ahead, clamped; today otherwise. */
 export function calendarDate(value: string | undefined, today: string): string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || addDays(value, 0) !== value) return today;
+  if (!isRealDate(value)) return today;
   const first = addDays(today, -STAFF_DAYS_AHEAD);
   const last = addDays(today, STAFF_DAYS_AHEAD);
   return value < first ? first : value > last ? last : value;

@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { resetDemoAction } from "../actions";
+import { forgetDetails } from "./ForgetDetails";
 import { OpenDemoForm } from "./OpenDemoForm";
 import { outlineButton } from "./styles";
 
@@ -28,7 +29,7 @@ export function ResetButton() {
           <button type="button" onClick={() => dialog.current?.close()} className={outlineButton}>
             Keep my copy
           </button>
-          <OpenDemoForm action={resetDemoAction} label="Reset" pendingLabel="Resetting…" />
+          <OpenDemoForm action={resetDemoAction} onSubmit={forgetDetails} label="Reset" pendingLabel="Resetting…" />
         </div>
       </dialog>
     </>

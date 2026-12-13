@@ -19,15 +19,18 @@ export function OpenDemoForm({
   label,
   pendingLabel,
   className,
+  onSubmit,
 }: {
   action?: OpenAction;
   label: string;
   pendingLabel: string;
   className?: string;
+  /** Runs in the browser as the form is sent, before the action. */
+  onSubmit?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
   return (
-    <form action={formAction} className={className}>
+    <form action={formAction} onSubmit={onSubmit} className={className}>
       <button type="submit" disabled={pending} className={fernButton}>
         {pending ? pendingLabel : label}
       </button>

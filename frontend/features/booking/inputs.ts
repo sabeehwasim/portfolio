@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CATEGORIES } from "./data/studio";
 import { isStaffColour, type StaffColour } from "./staff-colours";
+import { isRealDate } from "./time";
 
 /**
  * What the booking demo's forms may send. Server actions are public POST endpoints, so every field is checked here
@@ -107,10 +108,7 @@ export type StaffFields = z.output<typeof staffInput>;
 
 /** A studio closure (no stylist) or a stylist's day off. The date's range is checked against the clock later. */
 export const closureInput = z.object({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.")
-    .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Choose a date."),
+  date: z.string().refine(isRealDate, "Choose a date."),
   staffId: z.union([z.null(), idInput]).default(null),
   reason: z.string().trim().max(60, "Keep the reason to 60 characters."),
 });

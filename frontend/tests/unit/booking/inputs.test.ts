@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { customerInput, refInput, startInput, whoInput } from "@/features/booking/inputs";
+import { closureInput, customerInput, refInput, startInput, whoInput } from "@/features/booking/inputs";
 
 describe("booking inputs", () => {
   const customer = (fields: Record<string, unknown>) =>
@@ -23,6 +23,15 @@ describe("booking inputs", () => {
   it("names the problem in words a visitor can act on", () => {
     expect(customer({ email: "nope" }).error?.issues[0].message).toBe("Enter a valid email address.");
     expect(customer({ name: "" }).error?.issues[0].message).toBe("Enter your name (2 to 60 characters).");
+  });
+
+  it("takes a closure only on a date that exists", () => {
+    expect(closureInput.safeParse({ date: "2027-02-28", reason: "" }).success).toBe(true);
+    for (const date of ["2027-02-30", "2026-12-32", "2026-13-01", "28/02/2027"]) {
+      const result = closureInput.safeParse({ date, reason: "" });
+      expect(result.success, date).toBe(false);
+      if (!result.success) expect(result.error.issues[0].message).toBe("Choose a date.");
+    }
   });
 
   it("takes a start on the quarter hour only", () => {

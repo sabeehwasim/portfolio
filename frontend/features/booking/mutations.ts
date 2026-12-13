@@ -29,6 +29,8 @@ import { studioDate } from "./time";
 
 /** New bookings one copy may take, so one visitor can't grow a copy without end. */
 export const NEW_BOOKINGS_CAP = 200;
+/** Emails one copy may hold: every booking, change and cancellation sends one, so this bounds the changes too. */
+export const EMAILS_CAP = 500;
 
 export const LOCKED = {
   notice: "This appointment starts in less than 2 hours, so it can't be changed online.",
@@ -42,27 +44,33 @@ export type BookResult =
   | { status: "booked"; ref: string }
   | { status: "taken" }
   | { status: "unavailable" }
-  | { status: "full" };
+  | { status: "full"; limit: "bookings" | "emails" };
 export type ChangeResult =
   | { status: "changed" }
+  | { status: "same" }
   | { status: "taken" }
   | { status: "unavailable" }
   | { status: "locked"; reason: string }
-  | { status: "missing" };
-export type CancelResult = { status: "cancelled" } | { status: "locked"; reason: string } | { status: "missing" };
+  | { status: "missing" }
+  | { status: "full" };
+export type CancelResult =
+  | { status: "cancelled" }
+  | { status: "locked"; reason: string }
+  | { status: "missing" }
+  | { status: "full" };
 export type MarkResult = { status: "marked" } | { status: "locked"; reason: string } | { status: "missing" };
 
 const MINUTE_MS = 60_000;
 const ATTEMPTS = 3;
 
-type Verdict = { status: "free"; staffIds: number[] } | { status: "taken" } | { status: "unavailable" };
+export type Verdict = { status: "free"; staffIds: number[] } | { status: "taken" } | { status: "unavailable" };
 
 /**
  * Whether `startsAt` can be booked now: free (with the stylists to try, in order), taken (the time would do, but it
  * is booked), or unavailable (not a time this service can ever have there: off the quarter hour, outside the window,
  * a closed day, a stylist who doesn't do it).
  */
-function findTime(
+export function findTime(
   schedule: Schedule,
   service: ServiceLength,
   startsAt: Date,
@@ -86,6 +94,12 @@ async function newBookingCount(db: Db, sandboxId: string): Promise<number> {
     .innerJoin(bookingSandboxes, eq(bookingSandboxes.id, appointments.sandboxId))
     .where(and(eq(appointments.sandboxId, sandboxId), gt(appointments.bookedAt, bookingSandboxes.createdAt)));
   return row.n;
+}
+
+/** Whether the copy holds as many emails as it may. */
+async function emailsFull(db: Db, sandboxId: string): Promise<boolean> {
+  const [row] = await db.select({ n: count() }).from(emails).where(eq(emails.sandboxId, sandboxId));
+  return row.n >= EMAILS_CAP;
 }
 
 /** The email part of a statement: one row in `emails` for each appointment id the statement's `changed` CTE returns. */
@@ -133,7 +147,8 @@ export async function bookAppointment(
   const [schedule, members] = await Promise.all([loadSchedule(db, sandboxId, date, date), listStaff(db, sandboxId)]);
   const verdict = findTime(schedule, service, input.startsAt, input.who, customerWindow(now));
   if (verdict.status !== "free") return { status: verdict.status };
-  if ((await newBookingCount(db, sandboxId)) >= NEW_BOOKINGS_CAP) return { status: "full" };
+  if ((await newBookingCount(db, sandboxId)) >= NEW_BOOKINGS_CAP) return { status: "full", limit: "bookings" };
+  if (await emailsFull(db, sandboxId)) return { status: "full", limit: "emails" };
 
   const startsAt = input.startsAt;
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * MINUTE_MS);
@@ -170,7 +185,6 @@ export async function bookAppointment(
   return { status: "taken" };
 }
 
-/** Why the appointment can't be changed or cancelled by `by` now, or null when it can. */
 /** Why `by` can't change or cancel the appointment now, or null when they can. */
 export function changeLock(a: AppointmentView, by: ChangeParty, now: Date): string | null {
   if (a.status === "cancelled") return LOCKED.cancelled;
@@ -203,12 +217,14 @@ export async function changeAppointment(
   if (!a) return { status: "missing" };
   const lock = changeLock(a, by, now);
   if (lock) return { status: "locked", reason: lock };
+  if (startsAt.getTime() === a.startsAt.getTime() && (who === "any" || who === a.staffId)) return { status: "same" };
   const date = studioDate(startsAt);
   const [schedule, members] = await Promise.all([loadSchedule(db, sandboxId, date, date), listStaff(db, sandboxId)]);
   const window = by === "customer" ? customerWindow(now) : staffWindow(now);
   const service = { id: a.serviceId, durationMinutes: a.durationMinutes };
   const verdict = findTime(schedule, service, startsAt, who, window, a.id);
   if (verdict.status !== "free") return { status: verdict.status };
+  if (await emailsFull(db, sandboxId)) return { status: "full" };
 
   const endsAt = new Date(startsAt.getTime() + a.durationMinutes * MINUTE_MS);
   for (const staffId of verdict.staffIds) {
@@ -247,6 +263,7 @@ export async function cancelAppointment(
   if (!a) return { status: "missing" };
   const lock = changeLock(a, by, now);
   if (lock) return { status: "locked", reason: lock };
+  if (await emailsFull(db, sandboxId)) return { status: "full" };
   const details = emailDetails(a, { by });
   const written = await withRetries(() =>
     rowsOf(

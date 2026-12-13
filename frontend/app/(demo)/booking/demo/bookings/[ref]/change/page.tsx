@@ -44,7 +44,7 @@ async function ChangeTime({ params, searchParams }: Props) {
       who={flow.who}
       time={flow.time}
       chosen={flow.chosen}
-      taken={flow.taken}
+      gone={flow.gone}
       hrefFor={hrefFor}
     />
   );

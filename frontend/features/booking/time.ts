@@ -12,7 +12,6 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
-const QUARTER_MS = 15 * MINUTE_MS;
 
 const clock = zonedClock(STUDIO_TIME_ZONE);
 
@@ -46,6 +45,11 @@ export function addDays(date: string, days: number): string {
   return new Date(dateMs(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** Whether `value` is a date written YYYY-MM-DD that exists: "2026-12-32" and "2027-02-30" don't. */
+export function isRealDate(value: string | null | undefined): value is string {
+  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
+}
+
 export function daysBetween(from: string, to: string): number {
   return Math.round((dateMs(to) - dateMs(from)) / DAY_MS);
 }
@@ -56,11 +60,6 @@ export function weekdayOf(date: string): Weekday {
 
 export function weekdayName(weekday: number): string {
   return WEEKDAY_NAMES[weekday];
-}
-
-/** The next quarter hour on or after `instant`. New York's offset is whole hours, so UTC quarters are its quarters. */
-export function roundUpToQuarter(instant: Date): Date {
-  return new Date(Math.ceil(instant.getTime() / QUARTER_MS) * QUARTER_MS);
 }
 
 /** "Tuesday, December 15". */

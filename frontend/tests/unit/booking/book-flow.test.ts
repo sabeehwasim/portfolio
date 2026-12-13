@@ -57,7 +57,7 @@ describe("the booking steps' address", () => {
     const details = await flow({ service: "1", stylist: "any", start: first.startsAt.toISOString() });
     expect(details.step).toBe(4);
     const odd = new Date(first.startsAt.getTime() + 7 * 60_000).toISOString();
-    expect(await flow({ service: "1", stylist: "any", start: odd })).toMatchObject({ step: 3, taken: false });
+    expect(await flow({ service: "1", stylist: "any", start: odd })).toMatchObject({ step: 3, gone: null });
 
     const maya = await flow({ service: "1", stylist: "1" });
     if (maya.step !== 3) throw new Error("expected the time step");
@@ -65,8 +65,23 @@ describe("the booking steps' address", () => {
     const customer = { name: "Bo Brand", email: "bo@example.com", phone: null, note: null };
     await bookAppointment(db, copy, { serviceId: 1, who: 1, startsAt: time.startsAt, customer }, NOW);
     const back = await flow({ service: "1", stylist: "1", start: time.startsAt.toISOString() });
-    expect(back).toMatchObject({ step: 3, taken: true });
+    expect(back).toMatchObject({ step: 3, gone: "taken" });
     if (back.step === 3) expect(back.time.date).toBe(studioDate(time.startsAt));
+  });
+
+  it("says a time that ran past the 2-hour notice is no longer available, not taken", async () => {
+    const soon = new Date(NOW.getTime() + 30 * 60_000).toISOString(); // 12:30 PM, inside the notice
+    const result = await flow({ service: "1", stylist: "any", start: soon });
+    expect(result).toMatchObject({ step: 3, gone: "unavailable" });
+    if (result.step === 3) expect(result.time.date).toBe(TODAY);
+  });
+
+  it("treats a date that doesn't exist as no date", async () => {
+    const plain = await flow({ service: "1", stylist: "any" });
+    const odd = await flow({ service: "1", stylist: "any", date: "2026-12-99" });
+    if (plain.step !== 3 || odd.step !== 3) throw new Error("expected the time step");
+    expect(odd.time.date).toBe(plain.time.date);
+    expect(odd.time.times).toEqual(plain.time.times);
   });
 
   it("writes the address of each step", () => {

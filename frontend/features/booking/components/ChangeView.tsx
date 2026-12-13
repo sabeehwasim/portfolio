@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ChangeParty } from "@/db/schema/booking";
 import { changeBookingAction, moveAppointmentAction } from "../actions";
-import type { Stylist, TimeStep } from "../book-flow";
-import { TAKEN_MESSAGE } from "../copy";
+import type { Gone, Stylist, TimeStep } from "../book-flow";
+import { TAKEN_MESSAGE, UNAVAILABLE_MESSAGE } from "../copy";
 import type { AppointmentView } from "../queries/appointments";
 import type { Who } from "../slots";
 import { formatLongDate, formatShortDay, formatTime, formatTimeRange, studioDate } from "../time";
@@ -38,7 +38,7 @@ export function ChangeView({
   who,
   time,
   chosen,
-  taken,
+  gone,
   hrefFor,
 }: {
   by?: ChangeParty;
@@ -47,7 +47,7 @@ export function ChangeView({
   who: Who;
   time: TimeStep;
   chosen: Date | null;
-  taken: boolean;
+  gone: Gone;
   hrefFor: (choice: { who?: Who; date?: string; start?: Date }) => string;
 }) {
   const stylistName = who === "any" ? "anyone available" : (stylists.find((s) => s.id === who)?.name ?? "");
@@ -85,6 +85,8 @@ export function ChangeView({
               Choose another time
             </Link>
           </div>
+        ) : stylists.length === 0 ? (
+          <NobodyDoesIt by={by} serviceName={booking.serviceName} />
         ) : (
           <div className="mt-4">
             <nav aria-label="Stylist" className="mb-5 flex flex-wrap gap-2">
@@ -106,9 +108,9 @@ export function ChangeView({
                 );
               })}
             </nav>
-            {taken && (
+            {gone && (
               <p role="alert" className="mb-5 rounded-xl bg-fl-danger/10 px-4 py-3 font-semibold text-fl-danger">
-                {TAKEN_MESSAGE}
+                {gone === "taken" ? TAKEN_MESSAGE : UNAVAILABLE_MESSAGE}
               </p>
             )}
             <TimePicker
@@ -123,6 +125,28 @@ export function ChangeView({
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * When the admin has taken the booking's service from every active stylist, no time can be offered: say why, rather
+ * than a week of full days.
+ */
+function NobodyDoesIt({ by, serviceName }: { by: ChangeParty; serviceName: string }) {
+  if (by === "customer") {
+    return (
+      <p className="mt-4 rounded-xl bg-fl-page px-4 py-5 font-semibold">
+        {`No stylist does ${serviceName} at the moment, so this booking can't be moved online. You can still cancel it from your booking.`}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4 rounded-xl bg-fl-page px-4 py-5">
+      <p className="font-semibold">{`No active stylist does ${serviceName}, so this appointment can't be moved.`}</p>
+      <Link href="/booking/demo/settings/staff" className={`${textLink} mt-1 inline-block`}>
+        Open the stylists&apos; settings
+      </Link>
     </div>
   );
 }

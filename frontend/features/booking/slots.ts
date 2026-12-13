@@ -130,7 +130,7 @@ export function freeTimes(
       byStart.set(start, [...(byStart.get(start) ?? []), staffId]);
     }
   }
-  const loads = dayLoads(s, date);
+  const loads = dayLoads(s, date, ignoreAppointmentId);
   return [...byStart.entries()]
     .sort(([a], [b]) => a - b)
     .map(([start, staffIds]) => ({ startsAt: new Date(start), staffIds: orderByLoad(loads, staffIds) }));
@@ -189,14 +189,15 @@ export function staffPreference(s: Schedule, date: string, staffIds: number[]): 
   return orderByLoad(dayLoads(s, date), staffIds);
 }
 
-/** How many appointments that aren't cancelled each stylist has on `date`. */
-function dayLoads(s: Schedule, date: string): Map<number, number> {
+/** How many appointments that aren't cancelled each stylist has on `date`, leaving out one being moved. */
+function dayLoads(s: Schedule, date: string, ignoreAppointmentId?: number): Map<number, number> {
   const from = atStudioTime(date, 0).getTime();
   const to = atStudioTime(addDays(date, 1), 0).getTime();
   const loads = new Map<number, number>();
   for (const a of s.appointments) {
     const start = a.startsAt.getTime();
-    if (a.status !== "cancelled" && start >= from && start < to) loads.set(a.staffId, (loads.get(a.staffId) ?? 0) + 1);
+    if (a.id === ignoreAppointmentId || a.status === "cancelled" || start < from || start >= to) continue;
+    loads.set(a.staffId, (loads.get(a.staffId) ?? 0) + 1);
   }
   return loads;
 }

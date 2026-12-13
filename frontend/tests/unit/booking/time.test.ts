@@ -10,7 +10,6 @@ import {
   formatShortDay,
   formatTime,
   formatTimeRange,
-  roundUpToQuarter,
   studioDate,
   studioMinutes,
   weekdayName,
@@ -41,11 +40,6 @@ describe("the studio clock", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2027-03-13", 2)).toBe("2027-03-15");
     expect(daysBetween("2026-12-15", "2027-01-12")).toBe(28);
-  });
-
-  it("rounds up to the next quarter hour, leaving one that is already on it", () => {
-    expect(roundUpToQuarter(new Date("2026-12-15T19:07:30Z")).toISOString()).toBe("2026-12-15T19:15:00.000Z");
-    expect(roundUpToQuarter(new Date("2026-12-15T19:15:00Z")).toISOString()).toBe("2026-12-15T19:15:00.000Z");
   });
 });
 

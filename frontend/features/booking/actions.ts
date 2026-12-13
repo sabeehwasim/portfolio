@@ -8,7 +8,14 @@ import { type Db, getDb } from "@/db/client";
 import { deploymentEnv } from "@/lib/env";
 import { sessionSecret, signSandboxId, verifySandboxCookie } from "@/lib/signed-id";
 import { type ActionResult, openCopy, resetCopy, runInCopy } from "./copies";
-import { FULL_MESSAGE, NOT_IN_COPY_MESSAGE, TAKEN_MESSAGE, UNAVAILABLE_MESSAGE } from "./copy";
+import {
+  EMAILS_FULL_MESSAGE,
+  FULL_MESSAGE,
+  NOT_IN_COPY_MESSAGE,
+  SAME_TIME_MESSAGE,
+  TAKEN_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} from "./copy";
 import {
   closureInput,
   customerInput,
@@ -109,7 +116,7 @@ export async function bookAction(_previous: BookState, form: FormData): Promise<
     case "unavailable":
       return { status: "unavailable", message: UNAVAILABLE_MESSAGE, values };
     case "full":
-      return { status: "full", message: FULL_MESSAGE, values };
+      return { status: "full", message: result.limit === "bookings" ? FULL_MESSAGE : EMAILS_FULL_MESSAGE, values };
     default:
       return result;
   }
@@ -150,6 +157,10 @@ async function move(form: FormData, by: "customer" | "studio", done: (ref: strin
       return { status: "invalid", message: result.reason };
     case "missing":
       return { status: "invalid", message: NOT_IN_COPY_MESSAGE };
+    case "same":
+      return { status: "invalid", message: SAME_TIME_MESSAGE };
+    case "full":
+      return { status: "invalid", message: EMAILS_FULL_MESSAGE };
     default:
       return result;
   }
@@ -179,6 +190,8 @@ async function cancel(form: FormData, by: "customer" | "studio"): Promise<Action
       return { status: "invalid", message: result.reason };
     case "missing":
       return { status: "invalid", message: NOT_IN_COPY_MESSAGE };
+    case "full":
+      return { status: "invalid", message: EMAILS_FULL_MESSAGE };
     default:
       return result;
   }

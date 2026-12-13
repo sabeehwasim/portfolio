@@ -46,4 +46,26 @@ describe("changing or moving a booking", () => {
     expect(customer.time.date <= addDays(TODAY, 28)).toBe(true);
     expect(studio.time.days.map((d) => d.date)).toContain(far);
   });
+
+  it("treats a date that doesn't exist as no date, and opens on the booking's own day", async () => {
+    const flow = await loadChangeFlow(db, copy, ref, { date: "2026-12-32" }, NOW, "studio");
+    if (flow.status !== "ready") throw new Error("expected ready");
+    expect(flow.time.date).toBe(studioDate(startsAt));
+  });
+
+  it("tells a time that was booked meanwhile from one that can't be had at all", async () => {
+    const soon = new Date(NOW.getTime() + 30 * 60_000).toISOString();
+    expect(await loadChangeFlow(db, copy, ref, { stylist: "1", start: soon }, NOW)).toMatchObject({ gone: "unavailable" });
+    // Another customer takes Maya's first free time on a later day.
+    let next: Date | undefined;
+    for (let days = 1; !next && days < 7; days++) {
+      const other = await loadBookFlow(db, copy, { service: "1", stylist: "1", date: addDays(studioDate(startsAt), days) }, NOW);
+      if (other.step === 3) next = other.time.times[0]?.startsAt;
+    }
+    if (!next) throw new Error("expected a free time for Maya this week");
+    const customer = { name: "Cy Cole", email: "cy@example.com", phone: null, note: null };
+    await bookAppointment(db, copy, { serviceId: 1, who: 1, startsAt: next, customer }, NOW);
+    const flow = await loadChangeFlow(db, copy, ref, { stylist: "1", start: next.toISOString() }, NOW);
+    expect(flow).toMatchObject({ status: "ready", chosen: null, gone: "taken" });
+  });
 });

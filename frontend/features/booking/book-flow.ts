@@ -15,7 +15,8 @@ import {
   type Who,
   type Window,
 } from "./slots";
-import { addDays, daysBetween, studioDate } from "./time";
+import { findTime } from "./mutations";
+import { addDays, daysBetween, isRealDate, studioDate } from "./time";
 
 /**
  * The customer's four booking steps live in the address (`service`, `stylist`, `date`, `start`), so Back, Refresh
@@ -38,11 +39,25 @@ export type TimeStep = {
 export type BookFlow =
   | { step: 1; services: BookableService[]; hours: (Span | null)[] }
   | { step: 2; service: BookableService; stylists: Stylist[] }
-  | { step: 3; service: BookableService; who: Who; stylist: Stylist | null; time: TimeStep; taken: boolean }
+  | {
+      step: 3;
+      service: BookableService;
+      who: Who;
+      stylist: Stylist | null;
+      time: TimeStep;
+      /** Why the time in the address can't be had: someone booked it meanwhile, or it can't be booked at all now. */
+      gone: Gone;
+    }
   | { step: 4; service: BookableService; who: Who; stylist: Stylist | null; startsAt: Date };
 
+export type Gone = "taken" | "unavailable" | null;
+
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-const dateParam = (value: string | undefined) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+/** The address's date, when it is one that exists. */
+export const dateParam = (value: string | string[] | undefined) => {
+  const date = one(value);
+  return isRealDate(date) ? date : null;
+};
 
 /** The address of a step: `/booking/demo` with the choices made so far. */
 export function bookHref({
@@ -121,18 +136,15 @@ export async function loadBookFlow(db: Db, sandboxId: string, params: SearchPara
   const window = customerWindow(now);
   const schedule = await loadSchedule(db, sandboxId, window.firstDate, window.lastDate);
 
-  let requested = dateParam(one(params.date));
+  let requested = dateParam(params.date);
   const start = startInput.safeParse(one(params.start));
-  let taken = false;
+  let gone: Gone = null;
   if (start.success) {
-    const date = studioDate(start.data);
-    const free = freeTimes(schedule, service, date, chosen, window).some(
-      (time) => time.startsAt.getTime() === start.data.getTime(),
-    );
-    if (free) return { step: 4, service, who: chosen, stylist, startsAt: start.data };
-    // A real time that someone booked meanwhile, or one that has passed the 2-hour notice: show that day again.
-    taken = true;
-    requested = date;
+    const verdict = findTime(schedule, service, start.data, chosen, window);
+    if (verdict.status === "free") return { step: 4, service, who: chosen, stylist, startsAt: start.data };
+    // Someone booked it meanwhile, or it can't be had now (past the 2-hour notice, closed): show that day again.
+    gone = verdict.status;
+    requested = studioDate(start.data);
   }
-  return { step: 3, service, who: chosen, stylist, time: timeStep(schedule, service, chosen, window, requested), taken };
+  return { step: 3, service, who: chosen, stylist, time: timeStep(schedule, service, chosen, window, requested), gone };
 }

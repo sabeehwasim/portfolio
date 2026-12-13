@@ -10,5 +10,7 @@ export const DEMO_DETAILS_NOTE =
 export const TIME_ZONE_NOTE = "Times are New York time.";
 export const TAKEN_MESSAGE = "Sorry, that time has just been taken. Here are the times still free.";
 export const FULL_MESSAGE = "This demo copy has reached its limit of 200 new bookings. Reset it to start again.";
+export const EMAILS_FULL_MESSAGE = "This demo copy has reached its limit of 500 emails. Reset it to start again.";
+export const SAME_TIME_MESSAGE = "That's the time it already has. Choose another time.";
 export const UNAVAILABLE_MESSAGE = "That time isn't available any more. Choose another time.";
 export const NOT_IN_COPY_MESSAGE = "That booking isn't in your demo copy.";

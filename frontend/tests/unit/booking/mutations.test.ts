@@ -1,9 +1,15 @@
 // @vitest-environment node
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { appointments, closures, emails, services, staff, staffServices } from "@/db/schema";
-import { bookAppointment, cancelAppointment, changeAppointment, markAppointment } from "@/features/booking/mutations";
+import {
+  bookAppointment,
+  cancelAppointment,
+  changeAppointment,
+  EMAILS_CAP,
+  markAppointment,
+} from "@/features/booking/mutations";
 import { findAppointment } from "@/features/booking/queries/appointments";
 import { loadSchedule } from "@/features/booking/queries/schedule";
 import { listBookableServices } from "@/features/booking/queries/services";
@@ -125,7 +131,7 @@ describe("booking, changing, cancelling and marking", () => {
       await db.insert(appointments).values(filler);
       const [time] = await tomorrow();
       expect(await bookAppointment(db, copy, { serviceId: CUT, who: "any", startsAt: time.startsAt, customer: CUSTOMER }, NOW))
-        .toEqual({ status: "full" });
+        .toEqual({ status: "full", limit: "bookings" });
     });
   });
 
@@ -210,6 +216,58 @@ describe("booking, changing, cancelling and marking", () => {
       });
       const again = await bookAppointment(db, copy, { serviceId: CUT, who: 1, startsAt: mine.startsAt, customer: CUSTOMER }, NOW);
       expect(again.status).toBe("booked");
+    });
+
+    it("refuses a change or a move from a page gone stale: a stylist who stopped doing it, an inactive stylist, a closed day", async () => {
+      const mine = await upcoming();
+      const later = (await tomorrow(CUT, 1)).find((t) => t.startsAt > mine.endsAt)!;
+      const change = (by: "customer" | "studio") =>
+        changeAppointment(db, copy, mine.ref, { startsAt: later.startsAt, who: 1 }, by, NOW);
+      const both = async () => [(await change("customer")).status, (await change("studio")).status];
+
+      await db.update(staff).set({ active: false }).where(and(eq(staff.sandboxId, copy), eq(staff.id, 1)));
+      expect(await both()).toEqual(["unavailable", "unavailable"]);
+      await db.update(staff).set({ active: true }).where(and(eq(staff.sandboxId, copy), eq(staff.id, 1)));
+
+      await db.insert(closures).values({ sandboxId: copy, id: 50, date: TOMORROW, staffId: null, reason: "" });
+      expect(await both()).toEqual(["unavailable", "unavailable"]);
+      await db.delete(closures).where(and(eq(closures.sandboxId, copy), eq(closures.id, 50)));
+
+      await db.delete(staffServices).where(and(eq(staffServices.sandboxId, copy), eq(staffServices.staffId, 1),
+        eq(staffServices.serviceId, CUT)));
+      expect(await both()).toEqual(["unavailable", "unavailable"]);
+      expect((await findAppointment(db, copy, mine.ref))!.startsAt).toEqual(mine.startsAt);
+    });
+
+    it("says a change to the time and stylist it already has changes nothing, and sends nothing", async () => {
+      const mine = await upcoming();
+      for (const who of [1, "any"] as const) {
+        expect(await changeAppointment(db, copy, mine.ref, { startsAt: mine.startsAt, who }, "customer", NOW)).toEqual({
+          status: "same",
+        });
+      }
+      expect((await emailsOf(mine.id)).map((e) => e.kind)).toEqual(["confirmed"]);
+      expect((await findAppointment(db, copy, mine.ref))!.changedAt).toBeNull();
+    });
+
+    it("stops sending at 500 emails in one copy: changes, cancels and new bookings are refused", async () => {
+      const mine = await upcoming();
+      const [{ n }] = (await db.execute(
+        sql`select count(*)::int as n from booking.emails where sandbox_id = ${copy}::uuid`,
+      ) as unknown as { rows: { n: number }[] }).rows;
+      const filler = Array.from({ length: EMAILS_CAP - n }, (_, i) => ({
+        sandboxId: copy, id: 10_000 + i, appointmentId: mine.id, kind: "changed" as const, toName: "Ada Ashby",
+        toEmail: "ada@example.com", subject: "Your Fernlow booking has changed", sentAt: NOW, details: {},
+      }));
+      await db.insert(emails).values(filler);
+      const later = (await tomorrow(CUT, 1)).find((t) => t.startsAt > mine.endsAt)!;
+      expect(await changeAppointment(db, copy, mine.ref, { startsAt: later.startsAt, who: 1 }, "studio", NOW)).toEqual({
+        status: "full",
+      });
+      expect(await cancelAppointment(db, copy, mine.ref, "customer", NOW)).toEqual({ status: "full" });
+      expect(await bookAppointment(db, copy, { serviceId: CUT, who: 1, startsAt: later.startsAt, customer: CUSTOMER }, NOW))
+        .toEqual({ status: "full", limit: "emails" });
+      expect((await findAppointment(db, copy, mine.ref))!).toMatchObject({ status: "booked", startsAt: mine.startsAt });
     });
 
     it("marks done or no-show only once started, and undoes it", async () => {

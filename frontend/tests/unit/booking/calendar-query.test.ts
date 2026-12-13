@@ -115,4 +115,31 @@ describe("the staff calendar's day", () => {
     );
     expect(counts.every((c) => c.count > 0)).toBe(true);
   });
+
+  it.each([
+    ["the clocks go forward", new Date("2027-03-12T17:00:00Z"), "2027-03-14"],
+    ["the clocks go back", new Date("2026-10-30T16:00:00Z"), "2026-11-01"],
+  ])("shows the right day's appointments and counts on the day %s", async (_name, now, date) => {
+    const clockCopy = await createSandbox(db, now);
+    const dates = [addDays(date, -1), date, addDays(date, 1)];
+    // The schedule holds the appointments that aren't cancelled.
+    const schedule = await loadSchedule(db, clockCopy, dates[0], dates[2]);
+    const onDay = (d: string) => schedule.appointments.filter((a) => studioDate(a.startsAt) === d);
+    expect(onDay(date).length).toBeGreaterThan(0);
+
+    const day = await calendarDay(db, clockCopy, date);
+    const shown = day.columns.flatMap((c) => c.appointments);
+    expect([...shown, ...day.cancelled].every((a) => studioDate(a.startsAt) === date)).toBe(true);
+    expect(shown.length).toBe(onDay(date).length);
+    // Both are Sundays, open 10 AM to 4 PM, and every appointment sits inside those hours on the wall clock.
+    expect(day.rows).toEqual({ starts: h(10), ends: h(16) });
+    for (const a of shown) {
+      expect(studioMinutes(a.startsAt)).toBeGreaterThanOrEqual(h(10));
+      expect(studioMinutes(a.endsAt)).toBeLessThanOrEqual(h(16));
+    }
+
+    expect(await weekCounts(db, clockCopy, dates)).toEqual(
+      dates.map((d) => ({ date: d, count: onDay(d).length })),
+    );
+  });
 });

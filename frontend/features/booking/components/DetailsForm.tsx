@@ -6,6 +6,7 @@ import { type BookState, bookAction, type DetailsValues } from "../actions";
 import { BUSY_MESSAGE, DEMO_DETAILS_NOTE } from "../copy";
 import type { Who } from "../slots";
 import { useFeedback } from "./Feedback";
+import { DETAILS_KEY } from "./ForgetDetails";
 import { fernButton, field } from "./styles";
 
 type Field = keyof DetailsValues;
@@ -17,7 +18,6 @@ const FIELDS: { name: Field; label: string; type?: string; autoComplete: string;
 ];
 
 /** Where the typed details wait for another try, in this browser tab only. */
-const STORAGE_KEY = "fernlow-details";
 const IDLE: BookState = { status: "idle" };
 
 const textOf = (form: FormData, key: Field) => {
@@ -27,7 +27,7 @@ const textOf = (form: FormData, key: Field) => {
 
 function savedDetails(): Partial<DetailsValues> | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as unknown;
+    const saved = JSON.parse(sessionStorage.getItem(DETAILS_KEY) ?? "null") as unknown;
     return saved && typeof saved === "object" ? (saved as Partial<DetailsValues>) : null;
   } catch {
     return null;
@@ -57,7 +57,7 @@ export function DetailsForm({
       note: textOf(form, "note"),
     };
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+      sessionStorage.setItem(DETAILS_KEY, JSON.stringify(values));
     } catch {
       // Storage can be full or blocked; the details then only survive in the form.
     }
