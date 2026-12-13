@@ -3,10 +3,13 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { BOOKING_LIMITS } from "./limits";
 import { createSandbox, deleteSandbox, findLiveSandbox, hasRoomForCopy, type StorageLimits } from "./sandbox";
 
+/** A link a result offers, such as "See that day" after closing a day with bookings. */
+export type ActionLink = { href: string; label: string };
+
 /** What a demo action tells the screen: done, a problem with the input, try later, or start again. */
 export type ActionResult =
-  | { status: "ok"; message: string }
-  | { status: "invalid"; message: string }
+  | { status: "ok"; message: string; link?: ActionLink }
+  | { status: "invalid"; message: string; link?: ActionLink }
   | { status: "busy" }
   | { status: "expired" };
 
