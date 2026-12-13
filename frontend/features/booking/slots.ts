@@ -63,12 +63,13 @@ function insideWindow(date: string, window: Window): boolean {
   return date >= window.firstDate && date <= window.lastDate;
 }
 
-function studioClosed(s: Schedule, date: string): boolean {
+/** Whether the studio is shut on `date`: a closed weekday or a closure. */
+export function studioClosed(s: Schedule, date: string): boolean {
   return s.openingHours[weekdayOf(date)] == null || s.closures.some((c) => c.date === date && c.staffId === null);
 }
 
 /** Where the stylist works on `date` inside the studio's hours, or null when they don't. */
-function workingSpan(s: Schedule, staffId: number, date: string): Span | null {
+export function workingSpan(s: Schedule, staffId: number, date: string): Span | null {
   const weekday = weekdayOf(date);
   const open = s.openingHours[weekday];
   const shift = s.staff.find((member) => member.id === staffId)?.hours[weekday];
@@ -129,9 +130,10 @@ export function freeTimes(
       byStart.set(start, [...(byStart.get(start) ?? []), staffId]);
     }
   }
+  const loads = dayLoads(s, date);
   return [...byStart.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([start, staffIds]) => ({ startsAt: new Date(start), staffIds: staffPreference(s, date, staffIds) }));
+    .map(([start, staffIds]) => ({ startsAt: new Date(start), staffIds: orderByLoad(loads, staffIds) }));
 }
 
 /** Whether `startsAt` is one of the free times for that stylist. */
@@ -184,8 +186,21 @@ export function firstOpenDate(
 
 /** The order to offer a booking to free stylists: fewest appointments that day first, then the lower id. */
 export function staffPreference(s: Schedule, date: string, staffIds: number[]): number[] {
-  const load = (staffId: number) =>
-    s.appointments.filter((a) => a.staffId === staffId && a.status !== "cancelled" && studioDate(a.startsAt) === date)
-      .length;
-  return [...staffIds].sort((a, b) => load(a) - load(b) || a - b);
+  return orderByLoad(dayLoads(s, date), staffIds);
+}
+
+/** How many appointments that aren't cancelled each stylist has on `date`. */
+function dayLoads(s: Schedule, date: string): Map<number, number> {
+  const from = atStudioTime(date, 0).getTime();
+  const to = atStudioTime(addDays(date, 1), 0).getTime();
+  const loads = new Map<number, number>();
+  for (const a of s.appointments) {
+    const start = a.startsAt.getTime();
+    if (a.status !== "cancelled" && start >= from && start < to) loads.set(a.staffId, (loads.get(a.staffId) ?? 0) + 1);
+  }
+  return loads;
+}
+
+function orderByLoad(loads: Map<number, number>, staffIds: number[]): number[] {
+  return [...staffIds].sort((a, b) => (loads.get(a) ?? 0) - (loads.get(b) ?? 0) || a - b);
 }

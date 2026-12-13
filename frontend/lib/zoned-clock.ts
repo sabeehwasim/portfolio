@@ -11,8 +11,6 @@ export type ZonedClock = {
   dateOf(instant: Date): string;
 };
 
-const HOUR_MS = 3_600_000;
-
 function dateMs(date: string): number {
   const [year, month, day] = date.split("-").map(Number);
   return Date.UTC(year, month - 1, day);
@@ -38,12 +36,21 @@ export function zonedClock(timeZone: string): ZonedClock {
     );
   }
 
+  // Finding an instant reads the zone's clock a few times, so the answers are kept; the cache is cleared when it
+  // grows, which a long-running server would otherwise let it do without end.
+  const found = new Map<string, number>();
+
   function at(date: string, msIntoDay: number): Date {
+    const key = `${date}|${msIntoDay}`;
+    const known = found.get(key);
+    if (known !== undefined) return new Date(known);
+    if (found.size >= 20_000) found.clear();
     const target = dateMs(date) + msIntoDay;
     // Start from the instant the reading would be in UTC, read the zone's clock there and correct by the
     // difference; the second pass settles the days the clocks change.
     let guess = target;
     for (let pass = 0; pass < 3; pass++) guess += target - wallClockMs(new Date(guess));
+    found.set(key, guess);
     return new Date(guess);
   }
 
