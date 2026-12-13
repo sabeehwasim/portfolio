@@ -65,10 +65,11 @@ describe("the project registry", () => {
     for (const p of PROJECTS.filter((p) => p.group === "main")) expect(p.problem).toBeTruthy();
   });
 
-  it("makes the dashboard, the invoice converter, the web scraper, the landing page, the task board, the Chrome extension and the WordPress plugin live, and keeps the rest hidden until their milestones ship", () => {
+  it("makes every project live except the form to Google Sheets, which waits for the owner's setup", () => {
     expect(PROJECTS.filter((p) => p.status === "live").map((p) => p.slug)).toEqual([
       "dashboard",
       "invoices",
+      "booking",
       "scraper",
       "landing",
       "tasks",
@@ -128,6 +129,41 @@ describe("the project registry", () => {
     );
     expect(dashboard.overview?.features).toHaveLength(6);
     expect(dashboard.overview?.tech).toEqual([
+      "Next.js",
+      "React",
+      "TypeScript",
+      "PostgreSQL",
+      "Drizzle ORM",
+      "Tailwind CSS",
+      "Vitest",
+      "Playwright",
+    ]);
+  });
+
+  it("gives the booking system its calendar screenshot, its code folder and its write-up", () => {
+    const booking = PROJECTS.find((p) => p.slug === "booking")!;
+    expect(booking.screenshot).toBe("/media/booking/calendar.png");
+    expect(booking.screenshotAddress).toBe("/booking/demo/calendar");
+    expect(existsSync(join("public", booking.screenshot!))).toBe(true);
+    expect(booking.codePath).toBe("frontend/features/booking");
+    expect(booking.summary).toBe("Customers pick a time, staff see their day.");
+    expect(booking.actionLabel).toBe("Book a test appointment");
+    expect(booking.overview?.problem).toBe(
+      "A small hair studio takes every booking by phone. Calls interrupt appointments, messages get missed, and the diary only lives at the front desk.",
+    );
+    expect(booking.overview?.built).toBe(
+      "An online booking system. Customers choose a service, a stylist and a free time, and get a confirmation they can use to change or cancel. Staff work from a day calendar, and the owner sets services, prices, staff hours and opening hours, which change the free times straight away.",
+    );
+    expect(booking.overview?.features).toEqual([
+      "Booking in four steps that only offers times that really are free",
+      "“Anyone available”, which books the stylist with the most room that day",
+      "A database rule that makes double bookings impossible, even when two people book at once",
+      "A staff calendar for the day, with moving, cancelling and marking done or no-show",
+      "Settings for services, prices, staff, working hours, days off and closures",
+      "Confirmation, change and cancellation emails with a calendar file, shown in the demo instead of sent",
+      "A private copy of the data for each visitor, reset after 24 hours",
+    ]);
+    expect(booking.overview?.tech).toEqual([
       "Next.js",
       "React",
       "TypeScript",

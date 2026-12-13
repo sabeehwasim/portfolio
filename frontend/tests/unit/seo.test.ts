@@ -14,6 +14,10 @@ describe("buildSitemap", () => {
     ]);
   });
 
+  it("lists the booking system on the live site", () => {
+    expect(urls(buildSitemap("production"))).toContain("https://sabeehwasim.vercel.app/booking");
+  });
+
   it("includes hidden projects on previews", () => {
     expect(urls(buildSitemap("preview", fixtureProjects))).toEqual([
       "https://sabeehwasim.vercel.app/",

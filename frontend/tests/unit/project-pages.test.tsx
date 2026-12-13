@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BookingOverviewPage, { metadata as bookingMetadata } from "@/app/(site)/booking/page";
 import ChromeExtensionOverviewPage from "@/app/(site)/chrome-extension/page";
 import LandingOverviewPage from "@/app/(site)/landing/page";
 import ScraperOverviewPage from "@/app/(site)/scraper/page";
@@ -13,6 +14,8 @@ import { demoBlueprint, playgroundUrl } from "@/features/wordpress/blueprint";
 import { codeUrl } from "@/lib/projects";
 import { SITE } from "@/lib/site";
 import { makeProject } from "../fixtures/projects";
+
+vi.mock("@/features/booking/actions", () => ({ openDemoAction: vi.fn() }));
 
 const full = makeProject({
   slug: "full",
@@ -183,6 +186,25 @@ describe("the web scraper's, the landing page's and the task board's overview pa
       [`/media/${slug}/demo.webm`, "video/webm"],
       [`/media/${slug}/demo.mp4`, "video/mp4"],
     ]);
+  });
+});
+
+describe("the booking system's overview page", () => {
+  it("has the write-up, a button that opens the demo, the calendar and the video", () => {
+    render(<BookingOverviewPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Booking system");
+    expect(screen.getByRole("button", { name: "Book a test appointment" })).toBeInTheDocument();
+    expect(screen.getByText(/A small hair studio takes every booking by phone/)).toBeInTheDocument();
+    expect(screen.getByText(/A database rule that makes double bookings impossible/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Screenshot of Booking system" })).toBeInTheDocument();
+    expect(screen.getByText("/booking/demo/calendar")).toBeInTheDocument();
+    const video = screen.getByLabelText("Video of Booking system");
+    const sources = [...video.querySelectorAll("source")].map((source) => [source.getAttribute("src"), source.type]);
+    expect(sources).toEqual([
+      ["/media/booking/demo.webm", "video/webm"],
+      ["/media/booking/demo.mp4", "video/mp4"],
+    ]);
+    expect(bookingMetadata.title).toBe("Booking system");
   });
 });
 

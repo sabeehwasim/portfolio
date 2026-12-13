@@ -93,13 +93,31 @@ export const PROJECTS: Project[] = [
     slug: "booking",
     title: "Booking system",
     group: "main",
-    status: "hidden",
+    status: "live",
     summary: "Customers pick a time, staff see their day.",
     tech: ["Next.js", "PostgreSQL"],
     actionLabel: "Book a test appointment",
     demoHref: "/booking/demo",
     problem: "Customers phone us to book because we can't take bookings online.",
-    codePath: "frontend/app/booking",
+    screenshot: "/media/booking/calendar.png",
+    screenshotAddress: "/booking/demo/calendar",
+    codePath: "frontend/features/booking",
+    overview: {
+      problem:
+        "A small hair studio takes every booking by phone. Calls interrupt appointments, messages get missed, and the diary only lives at the front desk.",
+      built:
+        "An online booking system. Customers choose a service, a stylist and a free time, and get a confirmation they can use to change or cancel. Staff work from a day calendar, and the owner sets services, prices, staff hours and opening hours, which change the free times straight away.",
+      features: [
+        "Booking in four steps that only offers times that really are free",
+        "“Anyone available”, which books the stylist with the most room that day",
+        "A database rule that makes double bookings impossible, even when two people book at once",
+        "A staff calendar for the day, with moving, cancelling and marking done or no-show",
+        "Settings for services, prices, staff, working hours, days off and closures",
+        "Confirmation, change and cancellation emails with a calendar file, shown in the demo instead of sent",
+        "A private copy of the data for each visitor, reset after 24 hours",
+      ],
+      tech: ["Next.js", "React", "TypeScript", "PostgreSQL", "Drizzle ORM", "Tailwind CSS", "Vitest", "Playwright"],
+    },
   },
   {
     slug: "scraper",

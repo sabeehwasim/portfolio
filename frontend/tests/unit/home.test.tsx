@@ -7,6 +7,7 @@ import { HowIWork } from "@/components/home/HowIWork";
 import { ProblemsSection } from "@/components/home/ProblemsSection";
 import { SmallerTools } from "@/components/home/SmallerTools";
 import { NotPublicTag } from "@/components/project/NotPublicTag";
+import { projectsInGroup } from "@/lib/projects";
 import { SITE } from "@/lib/site";
 import { fixtureProjects, makeProject } from "../fixtures/projects";
 
@@ -42,6 +43,16 @@ describe("HeroWindows", () => {
     expect(link).toHaveAttribute("href", "/a/demo");
     expect(within(link).getByAltText("Screenshot of Alpha")).toBeInTheDocument();
     expect(within(link).getByText("/a")).toBeInTheDocument();
+  });
+
+  it("shows the three live main projects' windows on the live site: dashboard, invoices and booking", () => {
+    render(<HeroWindows projects={projectsInGroup("main", "production")} />);
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/dashboard/demo",
+      "/invoices/demo",
+      "/booking/demo",
+    ]);
+    expect(screen.getByAltText("Screenshot of Booking system")).toBeInTheDocument();
   });
 
   it("shows at most three windows", () => {
