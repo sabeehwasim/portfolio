@@ -1,7 +1,8 @@
 import { and, count, eq, gt, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { appointments, closures, openingHours, services, staff, staffHours, staffServices } from "@/db/schema";
-import { pgErrorCode, UNIQUE_VIOLATION } from "@/lib/pg-errors";
+import { SERVICE_NAME_UNIQUE, STAFF_NAME_UNIQUE } from "@/db/schema/booking";
+import { pgConstraint, pgErrorCode, UNIQUE_VIOLATION } from "@/lib/pg-errors";
 import type { ClosureFields, ServiceFields, StaffFields, WeekHours } from "./inputs";
 import { addDays, atStudioTime, studioDate } from "./time";
 
@@ -31,6 +32,8 @@ export const NOT_IN_COPY = {
 
 const ATTEMPTS = 3;
 
+type ServiceFieldsRow = Omit<typeof services.$inferInsert, "sandboxId" | "id" | "position">;
+
 const invalid = (message: string, field?: string): Refusal =>
   field ? { status: "invalid", message, field } : { status: "invalid", message };
 const firstName = (name: string) => name.trim().split(/\s+/)[0];
@@ -42,9 +45,15 @@ async function withNextId<T>(write: () => Promise<T>): Promise<T> {
     try {
       return await write();
     } catch (error) {
-      if (pgErrorCode(error) !== UNIQUE_VIOLATION || attempt >= ATTEMPTS) throw error;
+      if (pgErrorCode(error) !== UNIQUE_VIOLATION || nameClash(error) || attempt >= ATTEMPTS) throw error;
     }
   }
+}
+
+/** The name index refused the write: another save with the same name got there first. */
+function nameClash(error: unknown): boolean {
+  const name = pgConstraint(error);
+  return pgErrorCode(error) === UNIQUE_VIOLATION && (name === SERVICE_NAME_UNIQUE || name === STAFF_NAME_UNIQUE);
 }
 
 /** Keeps only the ids that are rows of `table` in this copy, so a forged id links nothing. */
@@ -106,9 +115,22 @@ export async function saveService(db: Db, sandboxId: string, input: ServiceField
     priceCents: input.priceDollars * 100,
     hidden: input.hidden,
   };
+  if (id === undefined && existing.length >= SETTINGS_CAPS.services) return { status: "full" };
+  let serviceId: number;
+  try {
+    serviceId = await writeService(db, sandboxId, fields, id);
+  } catch (error) {
+    if (nameClash(error)) return invalid(`There's already a service called ${input.name}.`, "name");
+    throw error;
+  }
+  await replaceLinks(db, sandboxId, { serviceId }, await idsInCopy(db, staff, sandboxId, input.staffIds));
+  return { status: "saved", id: serviceId };
+}
+
+/** Writes a new service with the next id, or changes one; returns its id. */
+async function writeService(db: Db, sandboxId: string, fields: ServiceFieldsRow, id?: number) {
   let serviceId = id;
   if (serviceId === undefined) {
-    if (existing.length >= SETTINGS_CAPS.services) return { status: "full" };
     serviceId = await withNextId(async () => {
       const [next] = await db
         .select({
@@ -126,8 +148,7 @@ export async function saveService(db: Db, sandboxId: string, input: ServiceField
       .set(fields)
       .where(and(eq(services.sandboxId, sandboxId), eq(services.id, serviceId)));
   }
-  await replaceLinks(db, sandboxId, { serviceId }, await idsInCopy(db, staff, sandboxId, input.staffIds));
-  return { status: "saved", id: serviceId };
+  return serviceId;
 }
 
 /** Hides a service from customers, or shows it again. False when it isn't in the copy. */
@@ -175,9 +196,23 @@ export async function saveStaff(db: Db, sandboxId: string, input: StaffFields, i
   if (clash) return invalid(`There's already a stylist called ${clash.name}.`, "name");
 
   const fields = { name: input.name, title: input.title, colour: input.colour };
+  if (id === undefined && existing.length >= SETTINGS_CAPS.staff) return { status: "full" };
+  let staffId: number;
+  try {
+    staffId = await writeStaff(db, sandboxId, fields, id);
+  } catch (error) {
+    if (nameClash(error)) return invalid(`There's already a stylist called ${input.name}.`, "name");
+    throw error;
+  }
+  await replaceLinks(db, sandboxId, { staffId }, await idsInCopy(db, services, sandboxId, input.serviceIds));
+  await replaceHours(db, sandboxId, staffId, input.hours);
+  return { status: "saved", id: staffId };
+}
+
+/** Writes a new stylist with the next id, or changes one; returns their id. */
+async function writeStaff(db: Db, sandboxId: string, fields: { name: string; title: string; colour: string }, id?: number) {
   let staffId = id;
   if (staffId === undefined) {
-    if (existing.length >= SETTINGS_CAPS.staff) return { status: "full" };
     staffId = await withNextId(async () => {
       const [next] = await db
         .select({
@@ -195,9 +230,7 @@ export async function saveStaff(db: Db, sandboxId: string, input: StaffFields, i
       .set(fields)
       .where(and(eq(staff.sandboxId, sandboxId), eq(staff.id, staffId)));
   }
-  await replaceLinks(db, sandboxId, { staffId }, await idsInCopy(db, services, sandboxId, input.serviceIds));
-  await replaceHours(db, sandboxId, staffId, input.hours);
-  return { status: "saved", id: staffId };
+  return staffId;
 }
 
 const upcomingFor = (sandboxId: string, staffId: number, now: Date) =>

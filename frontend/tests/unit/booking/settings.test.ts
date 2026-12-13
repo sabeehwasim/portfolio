@@ -69,6 +69,14 @@ describe("settings", () => {
       expect((await saveService(db, copy, { ...NEW_SERVICE, name: "Beard trim" }, 3)).status).toBe("saved");
     });
 
+    it("keeps one of two services with the same name sent at once", async () => {
+      const results = await Promise.all([saveService(db, copy, NEW_SERVICE), saveService(db, copy, { ...NEW_SERVICE, name: "scalp Treatment" })]);
+      expect(results.map((r) => r.status).sort()).toEqual(["invalid", "saved"]);
+      expect(results.find((r) => r.status === "invalid")).toMatchObject({ field: "name" });
+      const named = (await listServicesForSettings(db, copy)).filter((s) => s.name.toLowerCase() === "scalp treatment");
+      expect(named).toHaveLength(1);
+    });
+
     it("hides a service from customers, and drops one nobody active offers", async () => {
       await setServiceHidden(db, copy, 3, true);
       expect((await listBookableServices(db, copy)).map((s) => s.id)).not.toContain(3);
@@ -107,6 +115,16 @@ describe("settings", () => {
       const schedule = await loadSchedule(db, copy, TOMORROW, TOMORROW);
       const times = freeTimes(schedule, { id: 1, durationMinutes: 60 }, TOMORROW, 5, customerWindow(NOW));
       expect(times[0].startsAt.toISOString()).toBe("2026-12-16T15:00:00.000Z");
+    });
+
+    it("keeps one of two stylists with the same name sent at once", async () => {
+      const results = await Promise.all([saveStaff(db, copy, NEW_STYLIST), saveStaff(db, copy, NEW_STYLIST)]);
+      expect(results.map((r) => r.status).sort()).toEqual(["invalid", "saved"]);
+      expect(results.find((r) => r.status === "invalid")).toMatchObject({
+        message: "There's already a stylist called June Park.",
+        field: "name",
+      });
+      expect((await listStaffForSettings(db, copy, NOW)).filter((m) => m.name === "June Park")).toHaveLength(1);
     });
 
     it("changes a stylist's hours and services, which changes the free times", async () => {

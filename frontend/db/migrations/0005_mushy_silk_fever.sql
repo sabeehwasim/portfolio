@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "services_sandbox_name_unique" ON "booking"."services" USING btree ("sandbox_id",lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "staff_sandbox_name_unique" ON "booking"."staff" USING btree ("sandbox_id",lower("name"));

@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -49,6 +50,10 @@ const sandboxId = () =>
     .notNull()
     .references(() => bookingSandboxes.id, { onDelete: "cascade" });
 
+/** The indexes that keep names unique in a copy; settings.ts answers a clash on them as a name problem. */
+export const SERVICE_NAME_UNIQUE = "services_sandbox_name_unique";
+export const STAFF_NAME_UNIQUE = "staff_sandbox_name_unique";
+
 export const services = booking.table(
   "services",
   {
@@ -63,7 +68,11 @@ export const services = booking.table(
     hidden: boolean("hidden").notNull().default(false),
     position: smallint("position").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.sandboxId, t.id] })],
+  (t) => [
+    primaryKey({ columns: [t.sandboxId, t.id] }),
+    // One name per service in a copy, whatever its case, even when two saves arrive at once.
+    uniqueIndex(SERVICE_NAME_UNIQUE).on(t.sandboxId, sql`lower(${t.name})`),
+  ],
 );
 
 export const staff = booking.table(
@@ -78,7 +87,11 @@ export const staff = booking.table(
     active: boolean("active").notNull().default(true),
     position: smallint("position").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.sandboxId, t.id] })],
+  (t) => [
+    primaryKey({ columns: [t.sandboxId, t.id] }),
+    // One name per stylist in a copy, whatever its case, even when two saves arrive at once.
+    uniqueIndex(STAFF_NAME_UNIQUE).on(t.sandboxId, sql`lower(${t.name})`),
+  ],
 );
 
 /** Which stylist does which service. Composite keys keep a link inside its own copy. */

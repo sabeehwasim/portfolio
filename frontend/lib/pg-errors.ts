@@ -9,6 +9,17 @@ export function pgErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+/** The constraint or index a Postgres error names, under whatever the driver and Drizzle wrapped it in. */
+export function pgConstraint(error: unknown): string | undefined {
+  let current = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth++) {
+    const name = (current as { constraint?: unknown }).constraint;
+    if (typeof name === "string" && name !== "") return name;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
 /** Another row already has this key. */
 export const UNIQUE_VIOLATION = "23505";
 /** An exclusion constraint refused the row: here, two appointments for one stylist at once. */
