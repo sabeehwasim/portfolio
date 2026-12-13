@@ -29,3 +29,13 @@ export function BookingSkeleton() {
     </div>
   );
 }
+
+export function CalendarSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-5">
+      <div className={`h-12 w-80 ${block}`} />
+      <div className={`h-16 ${block}`} />
+      <div className={`h-[560px] ${block}`} />
+    </div>
+  );
+}

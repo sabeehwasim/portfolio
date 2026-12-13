@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { changeBookingAction } from "../actions";
+import type { ChangeParty } from "@/db/schema/booking";
+import { changeBookingAction, moveAppointmentAction } from "../actions";
 import type { Stylist, TimeStep } from "../book-flow";
 import { TAKEN_MESSAGE } from "../copy";
 import type { AppointmentView } from "../queries/appointments";
@@ -9,11 +10,29 @@ import { ConfirmForm } from "./ConfirmForm";
 import { panel, textLink } from "./styles";
 import { TimePicker } from "./TimePicker";
 
+const WORDS = {
+  customer: {
+    back: "Back to your booking",
+    title: "Change time",
+    confirm: "Confirm change",
+    pending: "Changing…",
+    action: changeBookingAction,
+  },
+  studio: {
+    back: "Back to the appointment",
+    title: "Move appointment",
+    confirm: "Confirm move",
+    pending: "Moving…",
+    action: moveAppointmentAction,
+  },
+} as const;
+
 /**
- * A customer's "Change time": the time step again for the same service, starting with the same stylist and with a
- * switch to anyone available, then one confirm.
+ * A customer's "Change time", or the studio's "Move": the time step again for the same service, starting with the
+ * same stylist and with a switch to anyone available, then one confirm. Staff choose from now to 60 days ahead.
  */
 export function ChangeView({
+  by = "customer",
   booking,
   stylists,
   who,
@@ -22,6 +41,7 @@ export function ChangeView({
   taken,
   hrefFor,
 }: {
+  by?: ChangeParty;
   booking: AppointmentView;
   stylists: Stylist[];
   who: Who;
@@ -31,15 +51,19 @@ export function ChangeView({
   hrefFor: (choice: { who?: Who; date?: string; start?: Date }) => string;
 }) {
   const stylistName = who === "any" ? "anyone available" : (stylists.find((s) => s.id === who)?.name ?? "");
+  const words = WORDS[by];
+  const backHref = by === "customer" ? `/booking/demo/bookings/${booking.ref}` : `/booking/demo/calendar/${booking.ref}`;
+  const whose = by === "customer" ? "Your" : `${booking.customerName}'s`;
   return (
     <div className="mx-auto max-w-[960px]">
-      <Link href={`/booking/demo/bookings/${booking.ref}`} className={textLink}>
-        Back to your booking
+      <Link href={backHref} className={textLink}>
+        {words.back}
       </Link>
-      <h1 className="mt-3 text-[30px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[36px]">Change time</h1>
+      <h1 className="mt-3 text-[30px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[36px]">{words.title}</h1>
       <p className="mt-2 text-[15px] text-fl-muted">
-        Your {booking.serviceName} is on {formatLongDate(studioDate(booking.startsAt))},{" "}
+        {whose} {booking.serviceName} is on {formatLongDate(studioDate(booking.startsAt))},{" "}
         {formatTimeRange(booking.startsAt, booking.endsAt)}, with {booking.staffName}.
+        {by === "studio" && " Staff can move it to any free time from now to 60 days ahead."}
       </p>
 
       <section aria-labelledby="change-heading" className={`${panel} mt-6 p-5 sm:p-7`}>
@@ -52,10 +76,10 @@ export function ChangeView({
               Move it to <strong>{formatShortDay(studioDate(chosen))} at {formatTime(chosen)}</strong> with {stylistName}?
             </p>
             <ConfirmForm
-              action={changeBookingAction}
+              action={words.action}
               fields={{ ref: booking.ref, who: String(who), startsAt: chosen.toISOString() }}
-              label="Confirm change"
-              pendingLabel="Changing…"
+              label={words.confirm}
+              pendingLabel={words.pending}
             />
             <Link href={hrefFor({ who, date: studioDate(chosen) })} className={textLink}>
               Choose another time

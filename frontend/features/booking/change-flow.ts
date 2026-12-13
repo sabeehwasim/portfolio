@@ -5,7 +5,8 @@ import { changeLock } from "./mutations";
 import { type AppointmentView, findAppointment } from "./queries/appointments";
 import { loadSchedule } from "./queries/schedule";
 import { listStaff } from "./queries/services";
-import { customerWindow, freeTimes, type Who } from "./slots";
+import type { ChangeParty } from "@/db/schema/booking";
+import { customerWindow, freeTimes, staffWindow, type Who } from "./slots";
 import { studioDate } from "./time";
 
 export type ChangeFlow =
@@ -24,8 +25,9 @@ export type ChangeFlow =
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * A customer's "Change time" page for booking `ref`: its stylists (the active ones who do its service), the time step
- * in the customer's window without the booking itself in the way, and a chosen time if the address holds a free one.
+ * The customer's "Change time" or the studio's "Move" page for booking `ref`: its stylists (the active ones who do its
+ * service), the time step in that party's window without the booking itself in the way, and a chosen time if the
+ * address holds a free one.
  */
 export async function loadChangeFlow(
   db: Db,
@@ -33,12 +35,13 @@ export async function loadChangeFlow(
   ref: string,
   params: SearchParams,
   now: Date,
+  by: ChangeParty = "customer",
 ): Promise<ChangeFlow> {
   const booking = await findAppointment(db, sandboxId, ref);
   if (!booking) return { status: "missing" };
-  if (changeLock(booking, "customer", now)) return { status: "locked", booking };
+  if (changeLock(booking, by, now)) return { status: "locked", booking };
 
-  const window = customerWindow(now);
+  const window = by === "customer" ? customerWindow(now) : staffWindow(now);
   const [schedule, members] = await Promise.all([
     loadSchedule(db, sandboxId, window.firstDate, window.lastDate),
     listStaff(db, sandboxId),
