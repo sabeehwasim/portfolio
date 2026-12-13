@@ -28,7 +28,7 @@ describe("buildSitemap", () => {
 describe("robots", () => {
   it("allows the site, keeps crawlers out of the API and the demos, and points at the sitemap", () => {
     const result = robots();
-    expect(result.rules).toEqual({ userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/demo", "/invoices/demo", "/landing/demo", "/tasks/demo", "/scraper/demo", "/forms/demo", "/chrome-extension/sample"] });
+    expect(result.rules).toEqual({ userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/demo", "/invoices/demo", "/landing/demo", "/tasks/demo", "/scraper/demo", "/forms/demo", "/booking/demo", "/chrome-extension/sample"] });
     expect(result.sitemap).toBe("https://sabeehwasim.vercel.app/sitemap.xml");
   });
 });

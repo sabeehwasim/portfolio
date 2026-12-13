@@ -171,7 +171,8 @@ export async function bookAppointment(
 }
 
 /** Why the appointment can't be changed or cancelled by `by` now, or null when it can. */
-function changeLock(a: AppointmentView, by: ChangeParty, now: Date): string | null {
+/** Why `by` can't change or cancel the appointment now, or null when they can. */
+export function changeLock(a: AppointmentView, by: ChangeParty, now: Date): string | null {
   if (a.status === "cancelled") return LOCKED.cancelled;
   if (a.startsAt <= now || a.status !== "booked") return LOCKED.started;
   if (by === "customer" && a.startsAt.getTime() - now.getTime() < CUSTOMER_NOTICE_MINUTES * MINUTE_MS) {

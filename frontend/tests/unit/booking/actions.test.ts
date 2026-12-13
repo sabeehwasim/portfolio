@@ -9,7 +9,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => jar,
   headers: async () => new Headers({ "x-forwarded-for": "198.18.0.1" }),
 }));
-vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   redirect: vi.fn(),

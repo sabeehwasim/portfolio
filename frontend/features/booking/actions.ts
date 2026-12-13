@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
@@ -102,6 +102,7 @@ export async function bookAction(_previous: BookState, form: FormData): Promise<
   );
   switch (result.status) {
     case "booked":
+      emailSent();
       redirect(`/booking/demo/bookings/${result.ref}?new=1`);
     case "taken":
       return { status: "taken", message: TAKEN_MESSAGE, values };
@@ -136,6 +137,7 @@ async function move(form: FormData, by: "customer" | "studio", done: (ref: strin
   const result = await inCopy((db, sandboxId, now) => changeAppointment(db, sandboxId, ref, { startsAt, who }, by, now));
   switch (result.status) {
     case "changed":
+      emailSent();
       redirect(done(ref));
     case "taken":
       refresh();
@@ -169,8 +171,8 @@ async function cancel(form: FormData, by: "customer" | "studio"): Promise<Action
   const result = await inCopy((db, sandboxId, now) => cancelAppointment(db, sandboxId, ref.data, by, now));
   switch (result.status) {
     case "cancelled":
+      emailSent();
       if (by === "customer") redirect(`/booking/demo/bookings/${ref.data}?cancelled=1`);
-      refresh();
       return { status: "ok", message: "Appointment cancelled. The customer was sent an email." };
     case "locked":
       refresh();
@@ -359,6 +361,14 @@ export async function removeClosureAction(_previous: ActionResult | null, form: 
     return { status: "ok", message: "Removed." };
   }
   return result;
+}
+
+/**
+ * After a change that sent an email: redraws the whole demo, its layout included, so the bar's count of new emails
+ * is right on the page the action goes to next.
+ */
+function emailSent() {
+  revalidatePath("/booking/demo", "layout");
 }
 
 /**

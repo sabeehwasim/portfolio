@@ -59,3 +59,18 @@ export async function freshEmailCount(db: Db, sandboxId: string): Promise<number
     .where(and(inCopy(sandboxId), gte(emails.sentAt, bookingSandboxes.createdAt)));
   return row?.value ?? 0;
 }
+
+/** The newest email about one appointment, for its page's "View the … email" link. */
+export async function latestEmailFor(
+  db: Db,
+  sandboxId: string,
+  appointmentId: number,
+): Promise<{ id: number; kind: EmailKind } | null> {
+  const [row] = await db
+    .select({ id: emails.id, kind: emails.kind })
+    .from(emails)
+    .where(and(inCopy(sandboxId), eq(emails.appointmentId, appointmentId)))
+    .orderBy(desc(emails.sentAt), desc(emails.id))
+    .limit(1);
+  return row ?? null;
+}

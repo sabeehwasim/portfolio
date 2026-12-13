@@ -1,4 +1,5 @@
-import { Figtree, Young_Serif } from "next/font/google";
+import { Young_Serif } from "next/font/google";
+export { figtree } from "@/components/demo/figtree";
 
 /**
  * Leavenly's typefaces: Young Serif (it has one weight) for headlines and Figtree for everything else. Only the
@@ -11,8 +12,3 @@ export const youngSerif = Young_Serif({
   display: "swap",
 });
 
-export const figtree = Figtree({
-  subsets: ["latin"],
-  variable: "--font-figtree",
-  display: "swap",
-});
